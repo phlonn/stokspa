@@ -538,7 +538,7 @@ async function logMove(m){ await backend.put("movements",uid("MV"),{...m,ts:Date
 
 /* ============ ROUTAGE ============ */
 const TITLES = {accueil:"Tableau de bord",plan:"Plan du dépôt",stock:"Stock palettes",reception:"Réception de palettes",sortie:"Sortie de palettes (FEFO)",commande:"Préparation de commande",mouvements:"Historique des mouvements",parametres:"Produits & emplacements",mail:"Envoyer le stock par mail",donnees:"Gestion des données",inventaire:"Inventaire",tri:"Tri des chargements",rapport:"Reporter une info ou un bug",apropos:"À propos"};
-const APP_VERSION = "1.3", APP_MAJ = "29/11/2026";   // à changer à chaque nouvelle version
+const APP_VERSION = "1.4", APP_MAJ = "29/11/2026";   // à changer à chaque nouvelle version
 { const v = document.getElementById("ver"); if (v) v.textContent = "FabLog v" + APP_VERSION; }
 function vAbout(){ return `<div class="card" style="max-width:620px"><h2>FabLog</h2>
   <div class="kv"><div>Application</div><div>Gestion du stock de palettes de boisson pour le compte de Spadel S.A.</div>
@@ -547,6 +547,16 @@ function vAbout(){ return `<div class="card" style="max-width:620px"><h2>FabLog<
   <h3 style="margin:18px 0 6px;font-size:14px">Historique des versions <span class="muted" style="font-weight:400;font-size:12px">(faites défiler pour voir les versions précédentes)</span></h3>
   <div class="about-log" style="max-height:calc(100vh - 330px);min-height:200px;overflow-y:auto;border:1px solid #dde3ea;border-radius:8px;padding:4px 14px 12px;background:#fafbfc">
   <h2 style="margin-top:10px">Version ${APP_VERSION} — Dernière mise à jour le ${APP_MAJ}</h2>
+  <ul style="margin:6px 0 0;padding-left:20px;line-height:1.7">
+    <li>Tri des chargements : un chargement peut être fait sur les deux sites (« Fab1 + Fab2 »), avec répartition automatique des produits ou choix à la main des palettes à charger sur chaque site.</li>
+    <li>Liste des chargements : mention « Fab1 + Fab2 » et détail des produits à charger sur chaque site ; n° de shipment sans les « 000 », en grand et en gras.</li>
+    <li>Envoi de la liste des chargements par e-mail, sous forme de tableau dans le mail (sans pièce jointe) : Fab1 Fabry, puis Fab1 autres transporteurs, puis Fab2 Fabry, dans l'ordre des heures prévues ; aperçu complet avant l'envoi.</li>
+    <li>Écran du tri : n° de shipment sans les « 000 », rappel « Fichier envoyé par Laurent Fanielle tous les jours à 17h00 ».</li>
+    <li>Inventaire : désignations retirées, tri par code produit ; un clic sur la quantité d'une ligne permet de corriger la quantité et la capacité max (écart noté dans les mouvements, type « Inventaire »).</li>
+    <li>Partout : une fenêtre ouverte ne se ferme plus qu'avec ses boutons (Annuler…), plus par un clic à côté.</li>
+    <li>À propos : historique des versions dans un encadré qui défile.</li>
+  </ul>
+  <h2 style="margin-top:18px;font-size:15px">Version 1.3 — 29/11/2026</h2>
   <ul style="margin:6px 0 0;padding-left:20px;line-height:1.7">
     <li>Nouveau menu « Tri des chargements » : import du PDF des shipments, et pour chaque chargement, le site (Fab1 ou Fab2) où il peut être chargé entièrement.</li>
     <li>Chargements classés par heure prévue, filtres par jour et par transporteur.</li>
@@ -1410,7 +1420,7 @@ ${text}`:""}`;
   location.hash="tri"; render(); toast(`${rows.length} ligne(s) lue(s), ${new Set(rows.map(r=>r.shipment)).size} shipment(s).`); }
 
 /* ============ MOUVEMENTS ============ */
-const MV = {ENTREE:["Entrée","t-in"],SORTIE:["Sortie","t-out"],TRANSFERT:["Transfert","t-mv"],REBUT:["Rebut","t-rb"],BLOCAGE:["Blocage","t-rb"],DEBLOCAGE:["Déblocage","t-in"]};
+const MV = {ENTREE:["Entrée","t-in"],SORTIE:["Sortie","t-out"],TRANSFERT:["Transfert","t-mv"],REBUT:["Rebut","t-rb"],BLOCAGE:["Blocage","t-rb"],DEBLOCAGE:["Déblocage","t-in"],INVENTAIRE:["Inventaire","t-mv"]};
 function vMoves(){
   const f=ui.mvFilter, q=f.q.toLowerCase();
   let mv=Object.values(S.movements).sort((a,b)=>b.ts-a.ts);
@@ -1998,7 +2008,7 @@ function zipStore(entries){
    Feuilles de comptage imprimables, par site ou par dépôt, triées par nom de produit ou par emplacement. */
 /* keys = sites ou dépôts cochés ; off = lignes décochées (non imprimées) ; prods = produits cochés (aucun = tous) */
 function invState(){ return ui.inv ||= {by:"site", keys:new Set(), off:new Set(), prods:new Set(), sort:"product"}; }
-const invName = x => desig(x.product) || "￿" + x.product;   // produits sans désignation : à la fin
+const invName = x => String(x.product||"");   // tri par code produit (la désignation n'est pas affichée dans l'inventaire)
 function invCmp(sort){ return sort==="loc"
   ? (a,b)=>locSort(locOf(a.loc),locOf(b.loc)) || invName(a).localeCompare(invName(b),"fr") || a.product.localeCompare(b.product) || dkey(a.dlc).localeCompare(dkey(b.dlc)) || rowOf(a)-rowOf(b)
   : (a,b)=>invName(a).localeCompare(invName(b),"fr") || a.product.localeCompare(b.product) || dkey(a.dlc).localeCompare(dkey(b.dlc)) || locSort(locOf(a.loc),locOf(b.loc)) || rowOf(a)-rowOf(b); }
@@ -2011,13 +2021,13 @@ function invShown(){ const v=invState(), cmp=invCmp(v.sort), aisle=x=>String(loc
 /* Ce qui sera imprimé : [[intitulé, lignes cochées], …] */
 function invGroups(){ const v=invState(); return invShown().map(([,t,xs])=>[t,xs.filter(x=>!v.off.has(x.id))]).filter(([,xs])=>xs.length); }
 const invRem = x => [isBlocked(x)?"Bloqué"+(blkText(blockOf(x))?" : "+blkText(blockOf(x)):""):"", x.info||""].filter(Boolean).join(" · ");
-const invSortTxt = () => invState().sort==="loc" ? "par emplacement" : "par nom de produit";
+const invSortTxt = () => invState().sort==="loc" ? "par emplacement" : "par code produit";
 function vInv(){ const v=invState(), sh=invShown(), gs=invGroups(), tot=gs.reduce((s,[,xs])=>s+sumQ(xs),0), nl=gs.reduce((s,[,xs])=>s+xs.length,0);
   const seg = (k,val,txt) => `<button class="${v[k]===val?"pri":""}" onclick="invSet('${k}','${val}')">${txt}</button>`;
   const chip = k => `<label style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid ${v.keys.has(k)?"#2f7bd8":"#cfd8e3"};border-radius:8px;cursor:pointer;background:${v.keys.has(k)?"#e3efff":"#fff"};font-weight:600"><input type="checkbox" ${v.keys.has(k)?"checked":""} onchange="invKey('${k}',this.checked)">${esc(invLabel(k))}</label>`;
   return `<div class="card"><div class="row" style="align-items:flex-end;gap:18px">
     <div class="f"><label>Imprimer par</label><div class="row" style="gap:6px">${seg("by","site","Site")}${seg("by","depot","Dépôt")}</div></div>
-    <div class="f"><label>Trier par</label><div class="row" style="gap:6px">${seg("sort","product","Nom de produit")}${seg("sort","loc","Emplacement")}</div></div>
+    <div class="f"><label>Trier par</label><div class="row" style="gap:6px">${seg("sort","product","Code produit")}${seg("sort","loc","Emplacement")}</div></div>
     <div style="flex:1"></div>
     <button onclick="invExcel()" ${gs.length?"":"disabled"}>⤓ Excel</button>
     <button class="pri" onclick="invPrint()" ${gs.length?"":"disabled"}>🖨 Imprimer</button>
@@ -2029,20 +2039,52 @@ function vInv(){ const v=invState(), sh=invShown(), gs=invGroups(), tot=gs.reduc
   <p class="muted" style="margin:10px 0 0;font-size:12.5px">${!v.keys.size?`Cochez le ou les ${v.by==="site"?"sites":"dépôts"} à imprimer. Vous pourrez ensuite décocher les lignes à ne pas imprimer.`:gs.length?`À imprimer : ${gs.length} feuille(s) · ${nl} ligne(s) · <b>${tot}</b> palette(s), triées ${invSortTxt()}. Décochez les lignes que vous ne voulez pas imprimer.`:"Aucune ligne cochée pour ce choix."}</p></div>
   ${sh.map(([k,t,xs])=>{ const on=xs.filter(x=>!v.off.has(x.id));
     return `<div class="card"><h2><span class="x"><input type="checkbox" style="margin-right:8px;vertical-align:middle" title="Cocher / décocher toutes les lignes" ${xs.length&&on.length===xs.length?"checked":""} onclick="invGroupLines('${k}',this.checked)">${esc(t)} <span class="muted" style="font-weight:400">(${on.length}/${xs.length} lignes cochées · ${sumQ(on)} palettes)</span></span></h2>
-    ${xs.length?`<div class="scroll"><table class="compact"><tr><th style="width:26px"></th><th>Emplacement</th><th>Désignation</th><th>Produit</th><th>DLC</th><th class="num">Palettes</th><th>Remarque</th></tr>
-    ${xs.map((x,i)=>{ const off=v.off.has(x.id); return `<tr class="click${v.sort==="product"&&i&&xs[i-1].product!==x.product?" prod-sep":""}" style="${off?"opacity:.4;":""}${depotBg(x.loc)&&!off?`background:${depotBg(x.loc)}`:""}" onclick="invLine('${esc(x.id)}')"><td><input type="checkbox" ${off?"":"checked"} onclick="event.stopPropagation();invLine('${esc(x.id)}')"></td><td class="mono" style="white-space:nowrap">${LX(x)}</td><td class="desig">${esc(desig(x.product))}</td><td class="mono">${esc(x.product)}</td><td>${fmtD(x.dlc)}</td><td class="num"><b>${qty(x)}</b></td><td class="muted" style="font-size:12px">${esc(invRem(x))}</td></tr>`; }).join("")}</table></div>`:`<div class="empty">Aucun stock${v.prods.size?" pour les produits cochés":""}.</div>`}</div>`; }).join("")}`; }
+    ${xs.length?`<div class="scroll"><table class="compact"><tr><th style="width:26px"></th><th>Emplacement</th><th>Produit</th><th>DLC</th><th class="num">Palettes</th><th>Remarque</th></tr>
+    ${xs.map((x,i)=>{ const off=v.off.has(x.id); return `<tr class="click${v.sort==="product"&&i&&xs[i-1].product!==x.product?" prod-sep":""}" style="${off?"opacity:.4;":""}${depotBg(x.loc)&&!off?`background:${depotBg(x.loc)}`:""}" onclick="invLine('${esc(x.id)}')"><td><input type="checkbox" ${off?"":"checked"} onclick="event.stopPropagation();invLine('${esc(x.id)}')"></td><td class="mono" style="white-space:nowrap">${LX(x)}</td><td class="mono">${esc(x.product)}</td><td>${fmtD(x.dlc)}</td><td class="num" onclick="event.stopPropagation();invEditQty('${esc(x.id)}')" title="Cliquer pour corriger la quantité" style="cursor:pointer"><b style="display:inline-block;min-width:34px;padding:2px 8px;border:1px dashed #8aa4c4;border-radius:6px;background:#fff">${qty(x)} ✎</b></td><td class="muted" style="font-size:12px">${esc(invRem(x))}</td></tr>`; }).join("")}</table></div>`:`<div class="empty">Aucun stock${v.prods.size?" pour les produits cochés":""}.</div>`}</div>`; }).join("")}`; }
+/* Correction de la quantité d'une ligne depuis l'inventaire (comptage réel). L'écart est noté dans les mouvements (type « Inventaire »). */
+function invEditQty(id){ const x=S.stock[id]; if(!x) return;
+  if(!canWrite) return toast("Vous n'avez pas les droits d'écriture sur ce dépôt.",true);
+  const old=qty(x), mx=lineMax(x);
+  modal(`Corriger la quantité`,`<p style="margin:0 0 10px">Emplacement <b class="mono">${esc(L(x.loc))}</b> · produit <b class="mono">${esc(x.product)}</b> · DLC <b>${fmtD(x.dlc)}</b></p>
+    <div class="row" style="gap:14px;align-items:flex-end">
+      <div class="f"><label>Quantité actuelle</label><div style="font-size:20px;font-weight:700;padding:6px 0">${old}</div></div>
+      <div class="f"><label>Quantité comptée (palettes)</label><input id="iq_n" type="number" min="0" step="1" value="${old}" style="width:130px;font-size:18px;font-weight:700"></div>
+      <div class="f"><label>Capacité max de la ligne (palettes)</label><input id="iq_m" type="number" min="1" step="1" value="${mx||""}" placeholder="non définie" style="width:130px;font-size:18px;font-weight:700"></div></div>
+    <div class="f" style="margin-top:10px"><label>Remarque (facultatif)</label><input id="iq_r" placeholder="ex. : erreur de comptage, casse…" autocomplete="off"></div>
+    <div class="muted" style="font-size:12.5px;margin-top:8px">À 0, la ligne est retirée du stock. L'écart est enregistré dans les mouvements (« Inventaire »).</div>`,
+    [["Annuler"],["Enregistrer","pri",async()=>{ const s=($("#iq_n").value||"").trim();
+      if(!/^\d+$/.test(s)){ toast("Indiquez un nombre entier de palettes (0 ou plus).",true); return false; }
+      const sm=($("#iq_m").value||"").trim();
+      if(sm!=="" && !/^[1-9]\d*$/.test(sm)){ toast("Indiquez une capacité max d'au moins 1 palette, ou laissez vide.",true); return false; }
+      const n=parseInt(s,10), m=sm===""?0:parseInt(sm,10), cur=S.stock[id]; if(!cur){ toast("Cette ligne n'existe plus.",true); return; }
+      if(m && n>m){ toast(`La quantité (${n}) dépasse la capacité max (${m}) : corrigez l'une ou l'autre.`,true); $("#iq_m").focus(); return false; }
+      const before=qty(cur), d=n-before, mxCh=m!==lineMax(cur);
+      if(!d && !mxCh){ toast("Rien n'a changé."); return; }
+      const {loc,product,dlc}=cur, note=($("#iq_r").value||"").trim();
+      if(d) await addRaw(loc,product,dlc,d,rowOf(cur));
+      /* Capacité max et « complet » de la ligne (si elle existe encore) */
+      if(S.stock[id]) await setLineField(id,{max:m||"", full:!!(m && n>=m)});
+      if(!d){ toast(`Capacité max de la ligne : ${m||"non définie"}.`); return; }
+      await logMove({type:"INVENTAIRE",product,dlc:dlcM(dlc),qty:Math.abs(d),from:d<0?loc:"",to:d>0?loc:"",ref:`Inventaire : ${before} → ${n} pal.${note?" · "+note:""}`});
+      /* Ligne vidée : son blocage éventuel disparaît (comme pour une sortie) */
+      if(S.blocks[id] && !S.stock[id]) await backend.del("blocks",id);
+      if(S.blocks[blkId(loc,product)] && !lines().some(y=>y.loc===loc&&y.product===product)) await backend.del("blocks",blkId(loc,product));
+      toast(`Quantité corrigée : ${before} → ${n} palette(s)${mxCh?` · capacité max : ${m||"non définie"}`:""}.`); }]]);
+  setTimeout(()=>{ const i=$("#iq_n"); if(i){ i.focus(); i.select(); }
+    ["#iq_n","#iq_m","#iq_r"].forEach(s=>{ const el=$(s); if(el) el.onkeydown=e=>{ if(e.key==="Enter"){ e.preventDefault(); [...document.querySelectorAll(".ov .acts button")].find(b=>b.textContent==="Enregistrer")?.click(); } }; }); },30); }
 function invSet(k,val){ const v=invState(); v[k]=val; if(k==="by"){ v.keys=new Set(); v.off=new Set(); } render(); }
-/* Produits présents en stock, triés par désignation (sans désignation à la fin) */
-const invProds = () => [...new Set(lines().map(x=>x.product))].sort((a,b)=>(desig(a)||"￿"+a).localeCompare(desig(b)||"￿"+b,"fr")||a.localeCompare(b));
+/* Produits présents en stock, triés par code produit */
+const invProds = () => [...new Set(lines().map(x=>x.product))].sort((a,b)=>a.localeCompare(b,"fr",{numeric:true}));
 /* Menu déroulant des produits : recherche + cases à cocher (prévu pour plusieurs centaines de produits) */
 function invProdPicker(){ const v=invState(), all=invProds(), q=(v.q||"").trim().toLowerCase();
-  const hits = q ? all.filter(p=>(p+" "+desig(p)).toLowerCase().includes(q)) : all;
-  const lbl = !v.prods.size ? "Tous les produits" : v.prods.size===1 ? `${[...v.prods][0]}${desig([...v.prods][0])?" – "+desig([...v.prods][0]):""}` : `${v.prods.size} produits sélectionnés`;
-  const row = p => { const on=v.prods.has(p), d=desig(p); return `<label class="invp-it" style="display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;cursor:pointer;${on?"background:#e3efff":""}"><input type="checkbox" ${on?"checked":""} onchange="invProd('${esc(p)}',this.checked)"><span class="mono" style="font-weight:600;white-space:nowrap">${esc(p)}</span><span class="muted" style="font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(d)}</span></label>`; };
+  /* Inventaire : codes produits seuls, sans désignation */
+  const hits = q ? all.filter(p=>p.toLowerCase().includes(q)) : all;
+  const lbl = !v.prods.size ? "Tous les produits" : v.prods.size===1 ? [...v.prods][0] : `${v.prods.size} produits sélectionnés`;
+  const row = p => { const on=v.prods.has(p); return `<label class="invp-it" style="display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;cursor:pointer;${on?"background:#e3efff":""}"><input type="checkbox" ${on?"checked":""} onchange="invProd('${esc(p)}',this.checked)"><span class="mono" style="font-weight:600;white-space:nowrap">${esc(p)}</span></label>`; };
   return `<div class="f" id="invpwrap" style="margin-top:14px;position:relative;max-width:520px"><label>Produits à inventorier</label>
     <div style="position:relative"><button type="button" onclick="invDD()" style="display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:1px solid ${v.open?"#2f7bd8":"#cfd8e3"};font-weight:${v.prods.size?700:400}"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(lbl)}</span><span>${v.open?"▴":"▾"}</span></button>
     ${v.open?`<div style="position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:50;background:#fff;border:1px solid #cfd8e3;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:10px">
-      <input id="invq" value="${esc(v.q||"")}" placeholder="Rechercher un code ou une désignation…" autocomplete="off" oninput="invQ(this.value)" style="width:100%;box-sizing:border-box">
+      <input id="invq" value="${esc(v.q||"")}" placeholder="Rechercher un code produit…" autocomplete="off" oninput="invQ(this.value)" style="width:100%;box-sizing:border-box">
       <div class="row" style="gap:6px;margin:8px 0;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:12.5px;flex:1">${hits.length} produit(s)${q?" trouvé(s)":""} · ${v.prods.size} coché(s)</span>
         ${hits.length?`<button class="sm" onclick="invProdsSet(true)">Cocher ${q?"les résultats":"tout"}</button>`:""}${v.prods.size?`<button class="sm" onclick="invProdsSet(false)">Tout décocher</button>`:""}<button class="sm pri" onclick="invDD(false)">OK</button></div>
       <div id="invlist" style="max-height:320px;overflow:auto;border-top:1px solid #eef2f6;padding-top:4px">${hits.length?hits.slice(0,600).map(row).join(""):`<div class="muted" style="padding:10px">Aucun produit ne correspond.</div>`}${hits.length>600?`<div class="muted" style="padding:6px 8px;font-size:12px">… affinez la recherche pour voir les autres.</div>`:""}</div></div>`:""}</div>
@@ -2057,7 +2099,7 @@ function invQ(val){ invState().q=val; invRerender(true); }
 function invProd(p,on){ const v=invState(); on?v.prods.add(p):v.prods.delete(p); invRerender(false); }
 function invProdsSet(on){ const v=invState();
   if(!on){ v.prods=new Set(); return invRerender(false); }
-  const q=(v.q||"").trim().toLowerCase(); invProds().filter(p=>!q||(p+" "+desig(p)).toLowerCase().includes(q)).forEach(p=>v.prods.add(p)); invRerender(false); }
+  const q=(v.q||"").trim().toLowerCase(); invProds().filter(p=>!q||p.toLowerCase().includes(q)).forEach(p=>v.prods.add(p)); invRerender(false); }
 /* Fermer le menu en cliquant ailleurs ou avec Échap */
 document.addEventListener("mousedown",e=>{ if(ui.inv&&ui.inv.open&&ui.view==="inventaire"&&!e.target.closest("#invpwrap")) invDD(false); });
 document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&ui.inv&&ui.inv.open&&ui.view==="inventaire"&&!document.querySelector(".ov")) invDD(false); });
@@ -2475,7 +2517,8 @@ function modal(title, body, actions, opts){
                       : `<div class="modal"${opts&&opts.width?` style="max-width:${opts.width}"`:""}><h3>${title}</h3>${body}${acts}</div>`;
   actions = actions.map(a=>Array.isArray(a)?a:[]);
   const close=()=>ov.remove();
-  ov.addEventListener("click",async e=>{ if(e.target===ov) return close(); const b=e.target.closest("button[data-i]"); if(!b) return; const a=actions[+b.dataset.i];
+  /* Une fenêtre ne se ferme que par ses boutons (Annuler…) : un clic à côté ne fait rien */
+  ov.addEventListener("click",async e=>{ if(e.target===ov) return; const b=e.target.closest("button[data-i]"); if(!b) return; const a=actions[+b.dataset.i];
     if(a[2]){ b.disabled=true; let r; try{ r=await a[2](); }catch(err){ r=false; } b.disabled=false; if(r===false) return; } close(); });
   /* Entrée dans un champ de la fenêtre = bouton de confirmation (le dernier bouton principal qui agit) */
   ov.addEventListener("keydown",e=>{ if(e.key!=="Enter" || e.isComposing || e.shiftKey) return; const t=e.target;
