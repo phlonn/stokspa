@@ -23,8 +23,12 @@ html,body{overflow:hidden}
 nav{background:var(--nav);color:#cfe0ee;padding:18px 12px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh;box-sizing:border-box;z-index:5}
 nav .brand{display:flex;align-items:center;gap:10px;padding:4px 8px 18px;color:#fff;font-weight:700;font-size:15px;line-height:1.2}
 nav .brand svg{flex:none}
+nav a.demo-note,nav a.demo-note:hover{display:block;margin:12px 4px 0;padding:10px 12px;background:#fff;color:#d00000;border-radius:8px;font-size:14px;line-height:1.4;font-weight:600;white-space:normal}
+nav a.demo-note b{display:block;font-size:19px;font-weight:900;letter-spacing:.5px;margin-bottom:4px}
+nav .ver{padding:6px 8px 0;font-size:11px;color:#7f9bb3;text-align:center}
 nav a{display:flex;align-items:center;gap:10px;color:#cfe0ee;text-decoration:none;padding:9px 10px;border-radius:8px;font-weight:500}
 nav a:hover{background:var(--nav2)}
+nav a:not(.demo-note):hover{font-size:1.12em;font-weight:800;color:#fff}
 nav a.on{background:var(--accent);color:#fff}
 nav .sp{flex:1}
 nav .mode{font-size:12px;padding:8px 10px;border-radius:8px;background:var(--nav2);line-height:1.4}
@@ -78,7 +82,9 @@ td.desig{max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellips
 .f{display:flex;flex-direction:column;gap:5px}
 .f label{font-size:12.5px;color:var(--muted);font-weight:500}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.grid2.stock-cols{grid-template-columns:1.6fr 1fr}
+.grid2.stock-cols{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+.stock-cols .tot-tab td.desig{max-width:120px}
+.stock-cols .tot-tab th,.stock-cols .tot-tab td{padding-left:6px;padding-right:6px}
 @media (max-width:1000px){.grid2,.grid2.stock-cols{grid-template-columns:1fr}}
 .muted{color:var(--muted)}
 .empty{padding:24px;text-align:center;color:var(--muted)}
@@ -146,7 +152,7 @@ td.desig{max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellips
 .steps{counter-reset:s;padding-left:0;list-style:none;margin:0}
 .steps li{padding:4px 0 4px 28px;position:relative}
 .steps li::before{counter-increment:s;content:counter(s);position:absolute;left:0;top:4px;width:20px;height:20px;border-radius:50%;background:var(--accent2);color:var(--accent);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
-@media (max-width:760px){.app{display:block} nav{flex-direction:row;overflow-x:auto;padding:8px;height:auto} nav .brand,nav .sp,nav .mode{display:none} nav a{white-space:nowrap} main{padding:16px} .search input{width:100%}}
+@media (max-width:760px){.app{display:block} nav{flex-direction:row;overflow-x:auto;padding:8px;height:auto} nav .brand,nav .sp,nav .mode,nav .ver,nav a.demo-note{display:none} nav a{white-space:nowrap} main{padding:16px} .search input{width:100%}}
 </style>
 </head>
 <body>
@@ -157,18 +163,23 @@ td.desig{max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellips
     <span>FabLog<br><span style="font-weight:400;font-size:12px;color:#9fb8cc">Gestion palettes</span></span>
   </div>
   <a href="#accueil" data-v="accueil">▦ Tableau de bord</a>
-  <a href="#plan" data-v="plan">▤ Plan du dépôt</a>
   <a href="#stock" data-v="stock">☰ Stock palettes</a>
   <a href="#reception" data-v="reception">⤓ Réception</a>
   <a href="#sortie" data-v="sortie">⤒ Sortie (FEFO)</a>
   <a href="#commande" data-v="commande">▣ Commande (PDF)</a>
   <a href="#mouvements" data-v="mouvements">⇄ Mouvements</a>
+  <a href="#tri" data-v="tri">🚚 Tri des chargements</a>
+  <a href="#inventaire" data-v="inventaire">☑ Inventaire</a>
+  <a href="#plan" data-v="plan">▤ Plan du dépôt</a>
   <a href="#parametres" data-v="parametres">⚙ Produits & emplacements</a>
   <a href="#mail" data-v="mail">✉ Envoyer le stock par mail</a>
   <a href="#donnees" data-v="donnees">🔒 Gestion des données</a>
+  <a href="#rapport" data-v="rapport"><svg width="18" height="16" viewBox="0 0 24 22" style="vertical-align:-3px;margin-right:3px;flex:none"><path d="M12 1.5 23 20.5H1z" fill="#e02424" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><rect x="10.9" y="7.5" width="2.2" height="7" rx="1" fill="#fff"/><circle cx="12" cy="17.3" r="1.3" fill="#fff"/></svg> Reporter une info ou un bug à l'administrateur</a>
   <a href="#apropos" data-v="apropos">ⓘ À propos</a>
+  <a href="#rapport" class="demo-note" title="Ouvrir « Reporter une info ou un bug »"><b>VERSION DEMO</b>Merci d'indiquer vos observations et modifications souhaitées dans le menu « Reporter une info ou un bug ».</a>
   <div class="sp"></div>
-  <div class="mode" id="mode">Connexion…</div>
+  <div class="mode" id="mode" style="display:none">Connexion…</div><!-- état de l'enregistrement : masqué à la demande -->
+  <div class="ver" id="ver">FabLog v1.0</div>
 </nav>
 <main>
   <header class="top">
@@ -346,7 +357,8 @@ function stOnRender(a){
     render(); }
   if(a.mail){ const was=JSON.stringify(ST.mailCfg&&{c:ST.mailCfg.configured,f:ST.mailCfg.from}); ST.mailCfg=a.mail;
     if(JSON.stringify({c:a.mail.configured,f:a.mail.from})!==was && ui.view==="mail") render();
-    const r=a.mail.res; if(r && ST.mailWait===r.id){ ST.mailWait=null; const m=mailState(); m.busy=false; m.last=r; toast(r.msg,!r.ok); render(); } }
+    const r=a.mail.res; if(r && ST.mailWait===r.id){ ST.mailWait=null; const m=mailState(); m.busy=false; m.last=r; toast(r.msg,!r.ok); render(); }
+    if(r && ST.repWait===r.id){ ST.repWait=null; clearTimeout(ST.repTimer); repDone(r); } }
   if(a.scan){ const was=ST.scanOk; ST.scanOk=!!a.scan.available; if(was!==ST.scanOk && ui.view==="stock") render();
     const r=a.scan.res; if(r && ST.scanWait===r.id){ ST.scanWait=null; scanDone(r); } }
   if(a.imp){ const was=ST.impOk; ST.impOk=!!a.imp.available; if(was!==ST.impOk && ui.view==="commande") render();
@@ -525,17 +537,47 @@ async function setLineField(id,p){ const x=S.stock[id]; if(!x) return;
 async function logMove(m){ await backend.put("movements",uid("MV"),{...m,ts:Date.now(),op:opName||""}); }
 
 /* ============ ROUTAGE ============ */
-const TITLES = {accueil:"Tableau de bord",plan:"Plan du dépôt",stock:"Stock palettes",reception:"Réception de palettes",sortie:"Sortie de palettes (FEFO)",commande:"Préparation de commande",mouvements:"Historique des mouvements",parametres:"Produits & emplacements",mail:"Envoyer le stock par mail",donnees:"Gestion des données",apropos:"À propos"};
-function vAbout(){ return `<div class="card" style="max-width:520px"><h2>FabLog</h2>
+const TITLES = {accueil:"Tableau de bord",plan:"Plan du dépôt",stock:"Stock palettes",reception:"Réception de palettes",sortie:"Sortie de palettes (FEFO)",commande:"Préparation de commande",mouvements:"Historique des mouvements",parametres:"Produits & emplacements",mail:"Envoyer le stock par mail",donnees:"Gestion des données",inventaire:"Inventaire",tri:"Tri des chargements",rapport:"Reporter une info ou un bug",apropos:"À propos"};
+const APP_VERSION = "1.3", APP_MAJ = "29/11/2026";   // à changer à chaque nouvelle version
+{ const v = document.getElementById("ver"); if (v) v.textContent = "FabLog v" + APP_VERSION; }
+function vAbout(){ return `<div class="card" style="max-width:620px"><h2>FabLog</h2>
   <div class="kv"><div>Application</div><div>Gestion du stock de palettes de boisson pour le compte de Spadel S.A.</div>
-  <div>Concepteur</div><div><b>Maya</b></div></div>
-  <h2 style="margin-top:18px">Dernière mise à jour le 25/11/2026</h2>
+  <div>Version</div><div><b>${APP_VERSION}</b></div>
+  <div>Concepteurs</div><div><b>PhLo</b> et <b>Claude Code</b></div></div>
+  <h3 style="margin:18px 0 6px;font-size:14px">Historique des versions <span class="muted" style="font-weight:400;font-size:12px">(faites défiler pour voir les versions précédentes)</span></h3>
+  <div class="about-log" style="max-height:calc(100vh - 330px);min-height:200px;overflow-y:auto;border:1px solid #dde3ea;border-radius:8px;padding:4px 14px 12px;background:#fafbfc">
+  <h2 style="margin-top:10px">Version ${APP_VERSION} — Dernière mise à jour le ${APP_MAJ}</h2>
+  <ul style="margin:6px 0 0;padding-left:20px;line-height:1.7">
+    <li>Nouveau menu « Tri des chargements » : import du PDF des shipments, et pour chaque chargement, le site (Fab1 ou Fab2) où il peut être chargé entièrement.</li>
+    <li>Chargements classés par heure prévue, filtres par jour et par transporteur.</li>
+    <li>Choix du site d'exécution de chaque chargement, avec réservation du stock correspondant.</li>
+    <li>Liste des chargements par site (Shipment, Transporteur, Destinataire) : à l'écran, en PDF ou imprimée.</li>
+    <li>Menu de gauche : l'option survolée s'affiche en plus grand et en gras.</li>
+  </ul>
+  <h2 style="margin-top:18px;font-size:15px">Version 1.2 — 29/11/2026</h2>
+  <ul style="margin:6px 0 0;padding-left:20px;line-height:1.7">
+    <li>Nouveau menu « Reporter une info ou un bug à l'administrateur » : le message est envoyé par e-mail à l'administrateur.</li>
+    <li>Gestion des données en deux parties séparées : produits en stock et adresse e-mail de l'administrateur (modifiable à tout moment).</li>
+    <li>Bouton « ◀ Précédent » dans les fenêtres d'ajout, de sortie, de transfert… ouvertes depuis la fiche d'un produit.</li>
+    <li>Alerte quand on sort d'une ligne complète alors qu'une ligne du même produit et de la même DLC est déjà entamée dans le même dépôt.</li>
+    <li>Totaux par site (Fab1 / Fab2) dans « Total par produit et DLC » ; mise en page de « Stock palettes » ajustée.</li>
+    <li>Menu de gauche réorganisé : « Plan du dépôt » sous « Inventaire », indicateur Google Drive retiré, encadré « VERSION DEMO ».</li>
+  </ul>
+  <h2 style="margin-top:18px;font-size:15px">Version 1.1 — 29/11/2026</h2>
+  <ul style="margin:6px 0 0;padding-left:20px;line-height:1.7">
+    <li>Nouveau menu « Inventaire » : feuilles de comptage par site ou par dépôt, triées par nom de produit ou par emplacement, à imprimer ou en Excel.</li>
+    <li>Choix de ce qui est imprimé : sites ou dépôts cochés, produits choisis dans un menu déroulant avec recherche, lignes à décocher une par une.</li>
+    <li>Feuille d'inventaire simplifiée : sans désignation ni mention « complet », avec une colonne « Compté » et une ligne de signature.</li>
+    <li>Rappel en rouge après l'impression ou le téléchargement de la liste de prélèvement : confirmer la sortie des palettes du stock.</li>
+    <li>Numéro de version affiché dans « À propos » et en bas du menu.</li>
+  </ul>
+  <h2 style="margin-top:18px;font-size:15px">Version 1.0 — 25/11/2026</h2>
   <ul style="margin:6px 0 0;padding-left:20px;line-height:1.7">
     <li>Amélioration de la visibilité des lignes et de plusieurs fenêtres.</li>
     <li>Résolution de plusieurs petits bugs.</li>
     <li>Mise en place du scan et de l'impression directs.</li>
-  </ul></div>`; }
-function route(){ const h=location.hash.slice(1); ui.view = TITLES[h] ? h : "accueil"; render(); }
+  </ul></div></div>`; }
+function route(){ const h=location.hash.slice(1), prev=ui.view; ui.view = TITLES[h] ? h : "accueil"; if(ui.view==="rapport" && prev!=="rapport") ui.repFrom=prev; render(); }
 window.addEventListener("hashchange", route);
 
 let renderQueued=false;
@@ -550,7 +592,7 @@ function doRender(){
   const sameView = doRender._v===ui.view; doRender._v=ui.view;
   const keepScroll = sameView ? [...$("#view").querySelectorAll(".scroll")].map(el=>[el.scrollTop,el.scrollLeft]) : [];
   const appEl = $(".app"), appTop = appEl ? appEl.scrollTop : 0;
-  $("#view").innerHTML = ({accueil:vDash,plan:vPlan,stock:vStock,reception:vRecep,sortie:vSortie,commande:vCmd,mouvements:vMoves,parametres:vParams,mail:vMail,donnees:vData,apropos:vAbout})[ui.view]();
+  $("#view").innerHTML = ({accueil:vDash,plan:vPlan,stock:vStock,reception:vRecep,sortie:vSortie,commande:vCmd,mouvements:vMoves,parametres:vParams,mail:vMail,donnees:vData,inventaire:vInv,tri:vTri,rapport:vRep,apropos:vAbout})[ui.view]();
   fitHeights();
   if (sameView){ $("#view").querySelectorAll(".scroll").forEach((el,i)=>{ const s=keepScroll[i]; if(s){ el.scrollTop=s[0]; el.scrollLeft=s[1]; } }); if(appEl) appEl.scrollTop=appTop; }
   if (keepId){ const el=document.getElementById(keepId); if(el){ el.focus(); try{ if(selStart!=null) el.setSelectionRange(selStart,selStart);}catch(e){} } }
@@ -638,7 +680,10 @@ function vStock(){
   if (f.p) ls = ls.filter(x=>x.product===f.p);
   if (f.st==="blocked") ls = ls.filter(isBlocked); else if (f.st==="alert") ls = ls.filter(x=>status(x)!=="ok"); else if (f.st) ls = ls.filter(x=>status(x)===f.st);
   if (q) ls = ls.filter(x=>[x.loc,L(x.loc),x.product,prodName(x.product),fmtD(x.dlc),x.info||""].join(" ").toLowerCase().includes(q));
-  const groups = {}; ls.forEach(x=>{ const k=x.product+"|"+dlcM(x.dlc); (groups[k] ||= {product:x.product,dlc:dlcM(x.dlc),n:0,b:0}); groups[k].n+=qty(x); if(isBlocked(x)) groups[k].b+=qty(x); });
+  const groups = {}; ls.forEach(x=>{ const k=x.product+"|"+dlcM(x.dlc); (groups[k] ||= {product:x.product,dlc:dlcM(x.dlc),n:0,b:0,s:{}}); groups[k].n+=qty(x); if(isBlocked(x)) groups[k].b+=qty(x);
+    const st=siteOf(locOf(x.loc).aisle); groups[k].s[st]=(groups[k].s[st]||0)+qty(x); });
+  /* Colonnes de total par site : Fab1, Fab2 (+ « Autres » seulement s'il y a du stock hors de ces sites) */
+  const siteCols = [...Object.keys(SITES), ...(Object.values(groups).some(g=>g.s.Autres)?["Autres"]:[])];
   const gl = Object.values(groups).sort((a,b)=>a.product.localeCompare(b.product)||dkey(a.dlc).localeCompare(dkey(b.dlc)));
   return `<div class="card"><div class="row">
     <div class="f"><label>Produit</label><select onchange="ui.stockFilter.p=this.value;render()"><option value="">Tous</option>${prodOptions(f.p)}</select></div>
@@ -660,8 +705,8 @@ function vStock(){
         <button class="sm pri" onclick="selFull(true)" ${ro()}>✔ Marquer complètes</button><button class="sm" onclick="selFull(false)" ${ro()}>Retirer « complet »</button><button class="sm" onclick="infoModal([...ui.stockSel])" ${ro()}>ℹ Info</button><button class="sm danger" onclick="selBlock()" ${ro()}>🔒 Bloquer</button><button class="sm" onclick="selUnblock()" ${ro()}>🔓 Débloquer</button><button class="sm" onclick="ui.stockSel.clear();render()">Désélectionner</button></div>`; })()}
     ${ls.length?`<div class="scroll fill-h"><table class="compact"><tr><th style="width:26px"><input type="checkbox" title="Tout sélectionner" ${ls.every(x=>ui.stockSel.has(x.id))?"checked":""} onclick="selAll(this.checked)"></th><th>Désignation</th>${sortTh("product","Produit")}${sortTh("qty","Palettes","num")}${sortTh("dlc","DLC")}${sortTh("loc","Emplacement")}<th>Reste</th></tr>${ls.map((x,i)=>`<tr class="click deprow${ui.stockSort.k==="product"&&i&&ls[i-1].product!==x.product?" prod-sep":""}" style="${depotBg(x.loc)?`background:${depotBg(x.loc)}`:""}" onclick="lineDetail('${esc(x.id)}')"><td onclick="event.stopPropagation()"><input type="checkbox" ${ui.stockSel.has(x.id)?"checked":""} onclick="selLine('${esc(x.id)}',this.checked)"></td><td class="desig" title="${esc(desig(x.product))}">${esc(desig(x.product))}</td><td class="mono" style="white-space:nowrap">${esc(x.product)}</td><td class="num" style="white-space:nowrap;${isFull(x)?"":"background:#fff7b3"}"><b>${qty(x)}</b>${lineMax(x)?`<span class="muted" style="font-size:11.5px">/${lineMax(x)}</span>`:""}</td><td${!isFull(x)&&dlcCls(x.product,x.dlc)==="dlc-g"?` class="dlc-hi" title="Ligne incomplète avec la DLC la plus ancienne de ce produit"`:""}>${DL(x.product,x.dlc)}</td><td class="mono" style="white-space:nowrap">${LX(x)}</td><td style="white-space:nowrap">${stTag(x)} ${blkTag(x)}${infoTag(x)}</td></tr>`).join("")}</table></div>`:`<div class="empty">Aucun stock.</div>`}
   </div>
-  <div class="card"><h2>Total par produit et DLC <span class="muted" style="font-weight:400">(${sumQ(ls)} palettes)</span></h2><p class="muted" style="margin:-6px 0 10px;font-size:12.5px">Cliquez sur un produit pour sortir des palettes, ou sur « + Ajouter » pour en ajouter.</p>
-    ${gl.length?`<div class="scroll fill-h"><table class="compact"><tr><th>Désignation</th><th>Produit</th><th class="num">Palettes</th><th>DLC</th><th>Reste</th><th></th></tr>${gl.map((g,i)=>`<tr class="click${i&&gl[i-1].product!==g.product?" prod-sep":""}" title="Cliquer pour sortir des palettes" onclick="outProd('${esc(g.product)}','${g.dlc}')"><td class="desig" title="${esc(desig(g.product))}">${esc(desig(g.product))}</td><td class="mono" style="white-space:nowrap">${esc(g.product)}</td><td class="num"><b>${g.n}</b></td><td>${DL(g.product,g.dlc)}</td><td style="white-space:nowrap">${stTag(g)}${g.b?` <span class="tag t-bad" title="Palettes bloquées (quarantaine, labo…)">🔒 ${g.b}</span>`:""}</td><td style="white-space:nowrap;text-align:right"><button class="sm danger" onclick="event.stopPropagation();outProd('${esc(g.product)}','${g.dlc}')" ${ro()}>− Sortir</button> <button class="sm" onclick="event.stopPropagation();addProd('${esc(g.product)}','${g.dlc}')" ${ro()}>+ Ajouter</button></td></tr>`).join("")}</table></div>`:`<div class="empty">Aucun résultat.</div>`}
+  <div class="card"><h2>Total par produit et DLC <span class="muted" style="font-weight:400">(${sumQ(ls)} palettes)</span></h2><p class="muted" style="margin:-6px 0 10px;font-size:12.5px">Cliquez sur un produit ou sur « − » pour sortir des palettes, sur « + » pour en ajouter. Fab1 / Fab2 : palettes par site.</p>
+    ${gl.length?`<div class="scroll fill-h"><table class="compact tot-tab"><tr><th>Désignation</th><th>Produit</th><th class="num">Palettes</th>${siteCols.map(s=>`<th class="num" title="Total sur le site ${s}">${s}</th>`).join("")}<th>DLC</th><th>Reste</th><th></th></tr>${gl.map((g,i)=>`<tr class="click${i&&gl[i-1].product!==g.product?" prod-sep":""}" title="Cliquer pour sortir des palettes" onclick="outProd('${esc(g.product)}','${g.dlc}')"><td class="desig" title="${esc(desig(g.product))}">${esc(desig(g.product))}</td><td class="mono" style="white-space:nowrap">${esc(g.product)}</td><td class="num"><b>${g.n}</b></td>${siteCols.map(s=>`<td class="num" style="color:${g.s[s]?"inherit":"#b0bac5"}">${g.s[s]||"–"}</td>`).join("")}<td>${DL(g.product,g.dlc)}</td><td style="white-space:nowrap">${stTag(g)}${g.b?` <span class="tag t-bad" title="Palettes bloquées (quarantaine, labo…)">🔒 ${g.b}</span>`:""}</td><td style="white-space:nowrap;text-align:right"><button class="sm danger" onclick="event.stopPropagation();outProd('${esc(g.product)}','${g.dlc}')" ${ro()} title="Sortir des palettes">−</button> <button class="sm" onclick="event.stopPropagation();addProd('${esc(g.product)}','${g.dlc}')" ${ro()} title="Ajouter des palettes">+</button></td></tr>`).join("")}</table></div>`:`<div class="empty">Aucun résultat.</div>`}
   </div></div>`;
 }
 /* Sélection de plusieurs lignes pour les marquer « complet » */
@@ -843,7 +888,26 @@ function fefoIssues(take){ const by={};
     if(older.length) out.push({product:p,newest,older}); }
   return out; }
 /* Demande confirmation si on ne sort pas les DLC les plus anciennes. Renvoie true pour continuer. */
-function confirmFefo(take){ const iss=fefoIssues(take); if(!iss.length) return Promise.resolve(true);
+/* Avant une sortie : d'abord l'alerte DLC plus anciennes, puis l'alerte ligne entamée */
+async function confirmFefo(take){ return (await confirmOlder(take)) && (await confirmOpenLine(take)); }
+/* Sortie prise dans une ligne COMPLÈTE alors qu'une ligne du même produit et de la même DLC est déjà entamée */
+function openLineIssues(take){ const ids=new Set(take.filter(t=>t.k>0).map(t=>t.id)), seen=new Set(), out=[];
+  for(const t of take){ const x=S.stock[t.id]; if(!x||!(t.k>0)||!isFull(x)) continue; const key=x.product+"|"+dlcM(x.dlc)+"|"+String(locOf(x.loc).aisle||"").toUpperCase(); if(seen.has(key)) continue;
+    const dep=String(locOf(x.loc).aisle||"").toUpperCase();   // seulement les lignes entamées du même dépôt
+    const open=lines().filter(y=>y.product===x.product && dlcM(y.dlc)===dlcM(x.dlc) && !isFull(y) && !isBlocked(y) && !ids.has(y.id) && String(locOf(y.loc).aisle||"").toUpperCase()===dep);
+    if(open.length){ seen.add(key); out.push({x,open}); } }
+  return out; }
+function confirmOpenLine(take){ const iss=openLineIssues(take); if(!iss.length) return Promise.resolve(true);
+  return new Promise(res=>{ const ov=document.createElement("div"); ov.className="ov"; ov.style.zIndex="1000";
+    ov.innerHTML=`<div class="modal"><h3 class="fefo-warn">⚠ Il y a déjà une ligne entamée</h3>
+      ${iss.map(i=>`<p style="margin:0 0 6px">Vous sortez <b class="mono">${esc(i.x.product)}</b> · DLC <b>${fmtD(i.x.dlc)}</b> d'une ligne <b>complète</b> (<span class="mono">${esc(L(i.x.loc))}</span>), mais ${i.open.length>1?"des lignes sont":"une ligne est"} déjà entamée${i.open.length>1?"s":""} dans le dépôt ${esc(String(locOf(i.x.loc).aisle||"").toUpperCase())} :</p>
+        <div class="muted" style="font-size:12.5px;margin:0 0 10px;max-height:110px;overflow:auto">${i.open.map(y=>`<span class="mono">${esc(L(y.loc))}</span> · DLC <b>${fmtD(y.dlc)}</b> · ${qty(y)}${lineMax(y)?"/"+lineMax(y):""} pal.`).join("<br>")}</div>`).join("")}
+      <p style="margin:0">Faut-il bien entamer la ligne complète ?</p>
+      <div class="acts"><button id="ol_no" class="pri">Non, annuler</button><button id="ol_yes" class="danger">Oui, prendre dans la ligne complète</button></div></div>`;
+    const end=v=>{ ov.remove(); res(v); };
+    ov.querySelector("#ol_no").onclick=()=>end(false); ov.querySelector("#ol_yes").onclick=()=>end(true);
+    document.body.appendChild(ov); setTimeout(()=>ov.querySelector("#ol_no").focus(),30); }); }
+function confirmOlder(take){ const iss=fefoIssues(take); if(!iss.length) return Promise.resolve(true);
   return new Promise(res=>{ const ov=document.createElement("div"); ov.className="ov"; ov.style.zIndex="1000";
     ov.innerHTML=`<div class="modal"><h3 class="fefo-warn">⚠ Il reste des DLC plus anciennes</h3>
       ${iss.map(i=>`<p style="margin:0 0 6px">Vous sortez <b class="mono">${esc(i.product)}</b> en DLC <b>${fmtD(i.newest)}</b>, mais il reste <b>${i.older.reduce((s,o)=>s+o.left,0)}</b> palette(s) plus ancienne(s) :</p>
@@ -1017,6 +1081,226 @@ Réponds uniquement en JSON :
   location.hash="commande"; render(); toast(`${ls.length} ligne(s) lue(s)${found.length?` · trouvé : ${found.join(", ")}`:""} : vérifiez-les puis choisissez les dépôts.`);
 }
 
+/* ============ TRI DES CHARGEMENTS ============
+   Import d'un PDF de chargements (shipments). Pour chaque shipment : le camion peut-il être chargé
+   entièrement sur un seul site (Fab1 = dépôts C, D, E ; Fab2 = F, G, H), et lequel ?
+   Stock pris en compte : palettes non bloquées et non périmées. Chaque shipment est évalué seul. */
+const triState = () => { if(!ui.tri){ ui.tri={file:"",ts:0,rows:[],only:""}; try{ const d=JSON.parse(localStorage.getItem("depot_tri")||"null"); if(d&&Array.isArray(d.rows)) Object.assign(ui.tri,d); }catch(e){} } return ui.tri; };
+function triSave(){ const t=triState(); try{ localStorage.setItem("depot_tri",JSON.stringify({file:t.file,ts:t.ts,rows:t.rows,assign:t.assign||{}})); }catch(e){} }
+const normMat = c => String(c||"").trim().toUpperCase().replace(/\s+/g,"").replace(/^0+(?=\d)/,"");
+/* Code produit du dépôt correspondant au « Material » lu (zéros de tête ignorés) */
+function triProduct(mat){ const n=normMat(mat); if(!n) return null; if(S.products[safeId(n)]) return S.products[safeId(n)].code;
+  const hit=Object.values(S.products).find(p=>normMat(p.code)===n); if(hit) return hit.code;
+  const st=lines().find(x=>normMat(x.product)===n); return st?st.product:null; }
+/* Quantité commandée → palettes. PAL = palettes ; colis/cartons convertis avec « Colis/palette » du produit. */
+function triPal(r,code){ const q=+r.qty||0, u=String(r.unit||"").trim().toUpperCase();
+  if(!u || /^(PAL|PALET|PALETTE|PALETTES|PLT|PL|PAL\.?|EUP|EPL)$/.test(u)) return {pal:q, note:u?"":"unité non indiquée : prise en palettes"};
+  const per=parseInt((S.products[safeId(code||"")]||{}).perPallet)||0;
+  if(per>0) return {pal:Math.ceil(q/per), note:`${q} ${u} ÷ ${per}/palette`};
+  return {pal:q, note:`unité « ${u} » : pas de « Colis/palette » pour ce produit, prise en palettes`, doubt:true}; }
+/* Palettes disponibles par site et par produit (non bloquées, non périmées) */
+function triAvail(){ const av={}; for(const x of lines()){ if(isBlocked(x) || status(x)==="bad") continue;
+  const s=siteOf(locOf(x.loc).aisle); if(!SITES[s]) continue; ((av[s] ||= {})[x.product]=(av[s][x.product]||0)+qty(x)); } return av; }
+function triShipments(){ const t=triState(), av=triAvail(), by={};
+  for(const r of t.rows){ const k=String(r.shipment||"").trim()||"(sans n°)"; const sh=(by[k] ||= {no:k,date:new Set(),outb:new Set(),agent:new Set(),shipto:new Set(),mats:{}}); if(r.date) sh.date.add(String(r.date).trim());
+    if(r.outbound) sh.outb.add(String(r.outbound).trim()); if(r.agent) sh.agent.add(String(r.agent).trim()); if(r.shipto) sh.shipto.add(String(r.shipto).trim());
+    const code=triProduct(r.material), key=code||("?"+normMat(r.material)), cv=triPal(r,code);
+    const m=(sh.mats[key] ||= {mat:r.material, code, pal:0, notes:[], doubt:false, units:new Set()}); m.pal+=cv.pal; if(cv.note) m.notes.push(cv.note); m.doubt ||= !!cv.doubt; if(r.unit) m.units.add(String(r.unit).toUpperCase()); m.qty=(m.qty||0)+(+r.qty||0); }
+  /* Palettes réservées sur chaque site par les chargements déjà attribués à ce site */
+  const asg=t.assign||{}, res={};
+  for(const sh of Object.values(by)){ const s=asg[sh.no]; if(!SITES[s]) continue; for(const m of Object.values(sh.mats)) if(m.code) ((res[s] ||= {})[m.code]=(res[s][m.code]||0)+m.pal); }
+  return Object.values(by).map(sh=>{ const mats=Object.values(sh.mats), unknown=mats.filter(m=>!m.code), mine=asg[sh.no]||"";
+    /* Disponible pour CE chargement = stock du site − ce que les AUTRES chargements attribués à ce site prennent */
+    const avs={}; Object.keys(SITES).forEach(s=>{ avs[s]={}; mats.forEach(m=>{ if(!m.code) return; const own=mine===s?m.pal:0; avs[s][m.code]=Math.max(0,(av[s]?.[m.code]||0)-((res[s]?.[m.code]||0)-own)); }); });
+    const sites=Object.keys(SITES).map(s=>({s, short:mats.filter(m=>!m.code || (avs[s][m.code]||0)<m.pal).map(m=>({m,have:m.code?(avs[s][m.code]||0):0}))}));
+    const ok=unknown.length?[]:sites.filter(x=>!x.short.length).map(x=>x.s);
+    const tms=[...sh.date].map(triTime).filter(v=>v!=null);
+    return {...sh, mats, unknown, sites, ok, site:SITES[mine]?mine:"", total:mats.reduce((a,m)=>a+m.pal,0), av:avs, time:tms.length?Math.min(...tms):null}; })
+    /* Classement par heure de chargement prévue (sans date : à la fin, dans l'ordre du PDF) */
+    .map((s,i)=>({s,i})).sort((a,b)=>(a.s.time??Infinity)-(b.s.time??Infinity)||a.i-b.i).map(x=>x.s); }
+/* « 27.11.2026 06:00:00 », « 27/11/26 6:00 »… → horodatage, ou null */
+function triTime(v){ const m=String(v||"").match(/(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})(?:\D+(\d{1,2})[:h](\d{2}))?/); if(!m) return null;
+  const y=+m[3]<100?2000+ +m[3]:+m[3]; return new Date(y,+m[2]-1,+m[1],+(m[4]||0),+(m[5]||0)).getTime(); }
+const triAgentKey = a => String(a||"").trim() || "(sans transporteur)";
+function vTri(){ const t=triState(), every=t.rows.length?triShipments():[];
+  t.agents ||= new Set();
+  /* Jours de chargement présents dans le PDF ; t.day = "" (tous), "AAAA-MM-JJ" ou "none" (sans date) */
+  const dayOf=s=>{ if(s.time==null) return "none"; const d=new Date(s.time); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
+  const dayCount={}; every.forEach(s=>{ const k=dayOf(s); dayCount[k]=(dayCount[k]||0)+1; });
+  const days=Object.keys(dayCount).sort((a,b)=>a==="none"?1:b==="none"?-1:a.localeCompare(b));
+  if(t.day && !dayCount[t.day]) t.day="";
+  const dayTxt=k=>k==="none"?"Sans date":new Date(k+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+  const all=t.day?every.filter(s=>dayOf(s)===t.day):every;
+  /* Transporteurs présents (avec leur nombre de shipments) ; aucun coché = tous */
+  const agCount={}; all.forEach(s=>{ (s.agent.size?[...s.agent]:[""]).forEach(a=>{ const k=triAgentKey(a); agCount[k]=(agCount[k]||0)+1; }); });
+  const agList=Object.keys(agCount).sort((a,b)=>a.localeCompare(b,"fr",{numeric:true}));
+  const shs=t.agents.size?all.filter(s=>(s.agent.size?[...s.agent]:[""]).some(a=>t.agents.has(triAgentKey(a)))):all;
+  const nOk=shs.filter(s=>s.ok.length).length, nKo=shs.length-nOk;
+  let view=t.only==="ko"?shs.filter(s=>!s.ok.length):t.only==="ok"?shs.filter(s=>s.ok.length):shs;
+  if(t.siteF) view=view.filter(s=>t.siteF==="none"?!s.site:s.site===t.siteF);
+  /* Attributions par site (dans la sélection jour / transporteurs) */
+  const bySite={}; shs.forEach(s=>{ const k=s.site||"none"; (bySite[k] ||= {n:0,p:0}); bySite[k].n++; bySite[k].p+=s.total; });
+  triLast={shs, day:t.day?dayTxt(t.day):"", agents:[...t.agents]};
+  const siteBtn=(sh,s)=>{ const on=sh.site===s, can=sh.ok.includes(s);
+    return `<button class="sm" onclick="triAssign('${esc(sh.no)}','${s}')" title="${can?"Tout le chargement est disponible sur "+s:"Stock incomplet sur "+s}" style="font-weight:700;${on?`background:${can?"#2e9d5b":"#d97706"};color:#fff;border-color:transparent`:""}">${on?"✔ ":""}${s}${!can?" ⚠":""}</button>`; };
+  const badge=sh=> sh.ok.length===2 ? `<span class="tag t-ok" style="font-size:13px">✔ Fab1 ou Fab2</span>` : sh.ok.length ? `<span class="tag t-ok" style="font-size:13px">✔ ${sh.ok[0]}</span>` : `<span class="tag t-bad" style="font-size:13px">✖ Aucun site complet</span>`;
+  const fx=s=>[...s].join(", ")||"—";
+  return `<div class="card"><div class="row" style="align-items:center;gap:10px;flex-wrap:wrap">
+      <button class="pri needs-claude" onclick="claudeThen('#trifile','Le tri des chargements')">📄 Importer le PDF des chargements</button>
+      <input type="file" id="trifile" accept=".pdf,image/jpeg,image/png" style="display:none" onchange="importTri(this)">
+      ${t.rows.length?`<span class="muted">Fichier : <b>${esc(t.file)}</b> · importé le ${new Date(t.ts).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})} · ${t.rows.length} ligne(s)</span><span style="flex:1"></span><button onclick="triClear()">Effacer</button>`:""}</div>
+    <p class="muted" style="margin:10px 0 0;font-size:12.5px">Colonnes lues : heure de chargement prévue, Shipment Number, Outbound, Transporteur (Forwarding agent), Destinataire (Ship-to party), Material et Order quantity. Les shipments sont classés par heure de chargement prévue. Pour chaque shipment, FabLog vérifie si tout le chargement est disponible sur un seul site (Fab1 = dépôts C, D, E · Fab2 = F, G, H), avec le stock actuel non bloqué et non périmé, moins les palettes déjà réservées par les chargements attribués à ce site.</p></div>
+  ${!t.rows.length?`<div class="card"><div class="empty">Importez le PDF des chargements pour voir, shipment par shipment, sur quel site le camion peut être chargé entièrement.</div></div>`:`
+  <div class="card"><div class="row" style="gap:18px;align-items:flex-start;flex-wrap:wrap">
+    <div class="f" style="min-width:260px"><label>Jour de chargement</label><select onchange="triState().day=this.value;render()" style="font-weight:${t.day?700:400}">
+      <option value="">Tous les jours (${every.length} shipments)</option>${days.map(k=>`<option value="${k}" ${t.day===k?"selected":""}>${dayTxt(k)} (${dayCount[k]})</option>`).join("")}</select></div>
+    <div style="flex:1;min-width:280px">${triAgentPicker(agList,agCount)}</div></div></div>
+  <div class="card"><div class="row" style="gap:10px;align-items:center;flex-wrap:wrap">
+    <b style="font-size:15px">${shs.length} shipment(s)${t.agents.size||t.day?` <span class="muted" style="font-weight:400;font-size:13px">sur ${every.length}</span>`:""}</b> <span class="muted" style="font-size:12.5px">· classés par heure de chargement prévue</span>
+    <span class="tag t-ok">✔ ${nOk} chargeable(s) sur un site</span><span class="tag t-bad">✖ ${nKo} non chargeable(s) sur un seul site</span>
+    <span style="flex:1"></span>
+    ${[["","Tous"],["ok","Chargeables"],["ko","Non chargeables"]].map(([v,l])=>`<button class="sm ${t.only===v?"pri":""}" onclick="triState().only='${v}';render()">${l}</button>`).join("")}</div>
+    <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid #eef2f6">
+      <b style="font-size:13.5px">Site d'exécution :</b>
+      ${[...Object.keys(SITES),"none"].map(k=>{ const b=bySite[k]||{n:0,p:0}, on=t.siteF===k; return `<button class="sm ${on?"pri":""}" onclick="triState().siteF=triState().siteF==='${k}'?'':'${k}';render()">${k==="none"?"Non attribués":k} : ${b.n}${k!=="none"?` · ${b.p} pal.`:""}</button>`; }).join("")}
+      ${t.siteF?`<button class="sm" onclick="triState().siteF='';render()">Tous</button>`:""}
+      <span style="flex:1"></span>
+      <button class="sm pri" onclick="triListModal()" ${Object.keys(SITES).some(s=>(bySite[s]||{}).n)?"":"disabled"}>🖨 Liste des chargements…</button>
+      <span class="muted" style="font-size:12px;flex-basis:100%">Choisissez le site sur chaque chargement. Les palettes d'un chargement attribué sont réservées sur ce site : la disponibilité des autres chargements en tient compte.</span></div></div>
+  ${t.siteF&&!view.length?`<div class="card"><div class="empty">Aucun chargement ${t.siteF==="none"?"non attribué":"attribué à "+t.siteF} dans cette sélection.</div></div>`:""}
+  ${view.map(sh=>`<div class="card" style="border-left:5px solid ${sh.ok.length||sh.site?"#2e9d5b":"#c9372c"}${sh.site?";background:#f6fbf7":""}">
+    <div class="row" style="gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+      <div><div class="muted" style="font-size:11.5px">CHARGEMENT PRÉVU</div><b style="font-size:17px">${sh.time!=null?new Date(sh.time).toLocaleString("fr-FR",{weekday:"short",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"—"}</b></div>
+      <div><div class="muted" style="font-size:11.5px">SHIPMENT</div><b class="mono" style="font-size:17px">${esc(sh.no)}</b></div>
+      <div>${badge(sh)}</div>
+      <div style="flex:1"></div><div><b>${sh.total}</b> palette(s)</div></div>
+    <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin:-2px 0 10px;padding:8px 10px;border-radius:8px;background:${sh.site?"#e6f6ec":"#f4f6f9"}">
+      <b style="font-size:13px">Exécuté sur :</b>${Object.keys(SITES).map(s=>siteBtn(sh,s)).join("")}
+      ${sh.site?`<button class="sm" onclick="triAssign('${esc(sh.no)}','')">Retirer</button>${!sh.ok.includes(sh.site)?`<span style="font-size:12.5px;color:#b45309;font-weight:600">⚠ Stock incomplet sur ${sh.site}</span>`:""}`:`<span class="muted" style="font-size:12.5px">non attribué</span>`}</div>
+    <div class="kv" style="font-size:13px;margin-bottom:8px">${sh.time==null&&sh.date.size?`<div>Chargement prévu</div><div>${esc(fx(sh.date))}</div>`:""}<div>Outbound</div><div class="mono">${esc(fx(sh.outb))}</div><div>Transporteur</div><div>${esc(fx(sh.agent))}</div><div>Destinataire</div><div>${esc(fx(sh.shipto))}</div></div>
+    ${!sh.ok.length?`<div style="font-size:13px;margin:0 0 8px;color:#a12a20">${sh.unknown.length?`Article(s) absent(s) du stock FabLog : ${sh.unknown.map(m=>`<b class="mono">${esc(m.mat)}</b>`).join(", ")}. `:""}${sh.sites.filter(x=>x.short.some(y=>y.m.code)).map(x=>`<b>${x.s}</b> : il manque ${x.short.filter(y=>y.m.code).map(y=>`${y.m.pal-y.have} pal. de <span class="mono">${esc(y.m.code)}</span>`).join(", ")}`).join(" · ")}</div>`:""}
+    <div class="scroll"><table class="compact"><tr><th>Material</th><th>Désignation</th><th class="num">Order qty</th><th class="num">Palettes</th>${Object.keys(SITES).map(s=>`<th class="num">Dispo ${s}</th>`).join("")}</tr>
+      ${sh.mats.map(m=>`<tr><td class="mono">${esc(m.code||m.mat)}${m.code?"":` <span class="tag t-bad">pas en stock</span>`}</td><td class="desig">${esc(m.code?desig(m.code):"")}</td><td class="num">${m.qty} ${esc([...m.units].join("/"))}</td><td class="num"><b>${m.pal}</b>${m.notes.length||m.doubt?` <span title="${esc([...new Set(m.notes)].join(" ; "))}" style="cursor:help;color:${m.doubt?"#c9372c":"#8a97a6"}">ⓘ</span>`:""}</td>
+        ${Object.keys(SITES).map(s=>{ const h=m.code?(sh.av[s]?.[m.code]||0):0, ok=m.code&&h>=m.pal; return `<td class="num" style="font-weight:700;color:${ok?"#2e9d5b":"#c9372c"}">${h}${ok?" ✔":" ✖"}</td>`; }).join("")}</tr>`).join("")}</table></div></div>`).join("")}`}`; }
+/* Menu déroulant des transporteurs : recherche + cases à cocher ; aucun coché = tous */
+function triAgentPicker(agList,agCount){ const t=triState(), q=(t.agQ||"").trim().toLowerCase(), hits=q?agList.filter(a=>a.toLowerCase().includes(q)):agList;
+  const lbl=!t.agents.size?"Tous les transporteurs":t.agents.size===1?[...t.agents][0]:`${t.agents.size} transporteurs sélectionnés`;
+  const row=a=>{ const on=t.agents.has(a); return `<label style="display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;cursor:pointer;${on?"background:#e3efff":""}"><input type="checkbox" ${on?"checked":""} data-a="${esc(a)}" onchange="triAgent(this.dataset.a,this.checked)"><span style="flex:1">${esc(a)}</span><span class="muted" style="font-size:12px">${agCount[a]} shipment(s)</span></label>`; };
+  return `<div class="f" id="triagwrap" style="max-width:520px"><label>Transporteurs affichés</label>
+    <div style="position:relative"><button type="button" onclick="triDD()" style="display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:1px solid ${t.agOpen?"#2f7bd8":"#cfd8e3"};font-weight:${t.agents.size?700:400}"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(lbl)}</span><span>${t.agOpen?"▴":"▾"}</span></button>
+    ${t.agOpen?`<div style="position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:50;background:#fff;border:1px solid #cfd8e3;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:10px">
+      <input id="triagq" value="${esc(t.agQ||"")}" placeholder="Rechercher un transporteur…" autocomplete="off" oninput="triState().agQ=this.value;triRerender(true)" style="width:100%;box-sizing:border-box">
+      <div class="row" style="gap:6px;margin:8px 0;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:12.5px;flex:1">${hits.length} transporteur(s) · ${t.agents.size} coché(s)</span>
+        ${t.agents.size?`<button class="sm" onclick="triState().agents=new Set();triRerender(false)">Tout décocher</button>`:""}<button class="sm pri" onclick="triDD(false)">OK</button></div>
+      <div id="triaglist" style="max-height:320px;overflow:auto;border-top:1px solid #eef2f6;padding-top:4px">${hits.length?hits.map(row).join(""):`<div class="muted" style="padding:10px">Aucun transporteur ne correspond.</div>`}</div></div>`:""}</div>
+    ${t.agents.size&&!t.agOpen?`<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${[...t.agents].sort().map(a=>`<span class="tag" style="background:#e3efff;color:#163a66;font-family:inherit">${esc(a)} <a href="javascript:void 0" data-a="${esc(a)}" onclick="triAgent(this.dataset.a,false)" title="Retirer" style="color:#163a66;text-decoration:none;font-weight:700;margin-left:4px">×</a></span>`).join("")}<button class="sm" onclick="triState().agents=new Set();render()">Tous les transporteurs</button></div>`:""}
+    ${!t.agents.size?`<div class="muted" style="font-size:12px;margin-top:4px">Aucun transporteur coché = tous les transporteurs.</div>`:""}</div>`; }
+function triRerender(focusQ){ const l=$("#triaglist"), top=l?l.scrollTop:0; _minD=null; _rowsM=null; doRender();
+  const l2=$("#triaglist"); if(l2) l2.scrollTop=top;
+  if(focusQ){ const i=$("#triagq"); if(i){ i.focus(); const n=i.value.length; i.setSelectionRange(n,n); } } }
+function triDD(open){ const t=triState(); t.agOpen = open===undefined ? !t.agOpen : open; if(!t.agOpen) t.agQ=""; triRerender(t.agOpen); }
+/* Impression des chargements attribués : une page par site, dans l'ordre des heures de chargement.
+   Tient compte du jour et des transporteurs choisis à l'écran. */
+let triLast={shs:[],day:"",agents:[]};
+/* Liste des chargements attribués : Shipment, Transporteur, Destinataire — par site, dans l'ordre des heures */
+function triListData(sites){ const L0=triLast, fx=s=>[...s].join(", ")||"—";
+  return sites.map(s=>({site:s, rows:L0.shs.filter(x=>x.site===s).map(x=>[x.no, fx(x.agent), fx(x.shipto)])})).filter(p=>p.rows.length); }
+const triListSub = p => `${triLast.day?triLast.day+" · ":""}${p.rows.length} chargement(s)${triLast.agents.length?" · transporteurs : "+triLast.agents.join(", "):""}`;
+function triListModal(){ const n=s=>triLast.shs.filter(x=>x.site===s).length; const def=Object.keys(SITES).find(s=>n(s))||"Fab1";
+  modal("Liste des chargements",`<div class="f"><label>Site</label><div class="row" style="gap:8px;flex-wrap:wrap">
+      ${[...Object.keys(SITES).map(s=>[s,`${s} (${n(s)})`]),[Object.keys(SITES).join("+"),`${Object.keys(SITES).join(" + ")} (${Object.keys(SITES).reduce((a,s)=>a+n(s),0)})`]].map(([v,t],i)=>`<label style="display:flex;gap:6px;align-items:center;padding:8px 12px;border:1px solid #cfd8e3;border-radius:8px;cursor:pointer"><input type="radio" name="tl_site" value="${v}" ${v===def?"checked":""}> <b>${t}</b></label>`).join("")}</div></div>
+    <p class="muted" style="font-size:12.5px;margin:12px 0 0">Colonnes : Shipment, Transporteur, Destinataire — dans l'ordre des heures de chargement${triLast.day||triLast.agents.length?", pour le jour / les transporteurs choisis à l'écran":""}.</p>`,
+    [["Annuler"],["👁 Afficher à l'écran","",()=>{ triListGo("screen"); }],["📄 Créer un PDF","",async()=>{ await triListGo("pdf"); }],["🖨 Imprimer","pri",()=>{ triListGo("print"); }]]); }
+async function triListGo(how){ const v=(document.querySelector('input[name="tl_site"]:checked')||{}).value||"Fab1", pages=triListData(v.split("+"));
+  if(!pages.length) return toast(`Aucun chargement attribué à ${v.replace("+"," + ")}.`,true);
+  const now=new Date().toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"}), head=["Shipment","Transporteur","Destinataire"];
+  if(how==="screen") return setTimeout(()=>modal(`Chargements ${esc(v.replace("+"," + "))}`,pages.map(p=>`<h4 style="margin:${p===pages[0]?0:18}px 0 4px">Chargements ${esc(p.site)}</h4><p class="muted" style="margin:0 0 8px;font-size:12.5px">${esc(triListSub(p))}</p>
+      <div class="scroll" style="max-height:60vh"><table class="compact"><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr>${p.rows.map(r=>`<tr><td class="mono"><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join("")}</table></div>`).join(""),
+      [["🖨 Imprimer","",()=>{ triListGo2(pages,"print"); }],["Fermer","pri"]]),20);
+  return triListGo2(pages,how); }
+async function triListGo2(pages,how){ const now=new Date().toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"}), head=["Shipment","Transporteur","Destinataire"];
+  if(how==="pdf"){
+    try{ if(!window.jspdf){ await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"); await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"); } }
+    catch(e){ return toast("Impossible de préparer le PDF (connexion internet requise).",true); }
+    const doc=new window.jspdf.jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
+    pages.forEach((p,i)=>{ if(i) doc.addPage();
+      doc.setFont("helvetica","bold"); doc.setFontSize(18); doc.text(`Chargements ${p.site}`,14,16);
+      doc.setFont("helvetica","normal"); doc.setFontSize(10); doc.text(triListSub(p),14,22); doc.text(`Imprimé le ${now}`,196,22,{align:"right"});
+      doc.autoTable({startY:26, head:[head], body:p.rows, theme:"grid", styles:{fontSize:10.5,cellPadding:2.2,lineColor:[0,0,0],lineWidth:.2,textColor:[0,0,0]},
+        headStyles:{fillColor:[230,230,230],textColor:[0,0,0],fontStyle:"bold"}, columnStyles:{0:{fontStyle:"bold",cellWidth:32}}, margin:{left:14,right:14}}); });
+    const d=new Date(), name=`chargements-${pages.map(p=>p.site).join("-")}-${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}.pdf`;
+    return saveFile(doc.output("blob"), name, "PDF enregistré."); }
+  printDoc(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Chargements ${esc(pages.map(p=>p.site).join(" + "))}</title><style>
+    @page{size:A4 portrait;margin:12mm 12mm 14mm}
+    body{font-family:Calibri,Arial,sans-serif;font-size:12pt;color:#000;margin:0}
+    .pb{break-before:page;page-break-before:always}
+    .hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #000;padding-bottom:4px;margin-bottom:8px}
+    .t{font-size:22pt;font-weight:700}.s{font-size:11pt;color:#333}.d{font-size:10pt}
+    table{width:100%;border-collapse:collapse}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}
+    th,td{border:1px solid #000;padding:5px 8px;text-align:left}th{background:#e6e6e6}td:first-child{font-weight:700;font-family:Consolas,monospace;white-space:nowrap;width:32mm}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>
+    ${pages.map((p,i)=>`<section${i?' class="pb"':""}><div class="hd"><div><div class="t">Chargements ${esc(p.site)}</div><div class="s">${esc(triListSub(p))}</div></div><div class="d">Imprimé le ${now}</div></div>
+      <table><thead><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${p.rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join("")}</tbody></table></section>`).join("")}</body></html>`); }
+/* Enregistre un fichier sur le poste (téléchargement) */
+async function saveFile(blob,name,okMsg){
+  let dl=null; try{ dl=window.claude&&claude.use?await claude.use("downloads"):null; }catch(e){}
+  if(dl){ try{ await dl.save({filename:name,data:blob}); toast(okMsg||"Fichier enregistré."); }catch(e){ if(e&&e.code!=="declined") toast("Le téléchargement n'est pas disponible ici.",true); } return; }
+  try{ const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000); toast(okMsg||"Fichier téléchargé."); }
+  catch(e){ toast("Le téléchargement n'est pas disponible ici.",true); } }
+/* Site d'exécution d'un chargement ("" = non attribué), mémorisé avec la liste importée */
+function triAssign(no,s){ const t=triState(); t.assign ||= {}; if(s && t.assign[no]!==s) t.assign[no]=s; else delete t.assign[no]; triSave(); render(); }
+function triAgent(a,on){ const t=triState(); t.agents ||= new Set(); on?t.agents.add(a):t.agents.delete(a); triRerender(false); }
+document.addEventListener("mousedown",e=>{ if(ui.tri&&ui.tri.agOpen&&ui.view==="tri"&&!e.target.closest("#triagwrap")) triDD(false); });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&ui.tri&&ui.tri.agOpen&&ui.view==="tri"&&!document.querySelector(".ov")) triDD(false); });
+function triClear(){ modal("Effacer les chargements","<p>Effacer la liste des chargements importée ? Le stock n'est pas modifié.</p>",[["Annuler"],["Effacer","danger",()=>{ const t=triState(); t.rows=[]; t.file=""; t.ts=0; t.assign={}; t.siteF=""; triSave(); render(); }]]); }
+async function importTri(input){
+  const f=input.files&&input.files[0]; input.value=""; if(!f) return;
+  const sample=await getSample(); if(!sample) return claudeNeeded("Le tri des chargements");
+  const lim=await sample.limits().catch(()=>null); if(!lim||!lim.images) return claudeNeeded("Le tri des chargements");
+  ocrCtl=new AbortController();
+  modal("Lecture des chargements",`<p id="ocr_msg">Préparation du fichier « ${esc(f.name)} »…</p><p class="muted" style="font-size:12.5px">La lecture peut prendre une ou deux minutes.</p>`,[["Arrêter","",()=>{ ocrCtl&&ocrCtl.abort(); }]]);
+  const msg=s=>{ const el=$("#ocr_msg"); if(el) el.textContent=s; }, closeWait=()=>{ const el=$("#ocr_msg"); if(el) el.closest(".ov").remove(); };
+  let images=[], text="";
+  try{ if(/\.pdf$/i.test(f.name)||f.type==="application/pdf"){ msg("Lecture du PDF…"); const buf=await f.arrayBuffer();
+      const tx=await pdfToText(buf.slice(0));
+      /* Certains exports SAP utilisent une police où l'espace, A et D sortent comme des caractères de contrôle */
+      if(tx.chars>200) text=tx.text.replace(/\u0003/g," ").replace(/\u0004/g,"A").replace(/\u000f/g,"D").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,"").slice(0,180000);
+      else { msg("PDF scanné : conversion des pages…"); images=(await pdfToImages(buf, lim.images.maxCount)).images; } }
+    else images=[f]; }
+  catch(e){ closeWait(); return toast("Impossible d'ouvrir ce fichier PDF.",true); }
+  const prompt=`Tu lis une liste de chargements de camions (export SAP ou similaire, colonnes en anglais ou en français).
+Relève CHAQUE ligne article du tableau, avec seulement ces colonnes :
+- "Planned Checkin Date & Time" ou toute date/heure de chargement prévue, telle qu'écrite (sinon "") ;
+- "Shipment Number" (n° de shipment / chargement / voyage) ;
+- "Outbound" (n° de livraison sortante / outbound delivery) ;
+- "Forwarding agent" (transporteur) ;
+- "Ship-to party" (client destinataire, code et/ou nom) ;
+- "Material" (code article) ;
+- "Order quantity" (quantité commandée) et son unité si elle figure dans une colonne à côté (ex. PAL, CS, CAR, ST), sinon "". Si l'en-tête dit « PAL only » ou « palettes », l'unité est "PAL".
+Attention : la colonne « Storage location » (magasin, ex. 1136) n'est PAS la quantité ; la quantité est la colonne « Order Quantity » (souvent la dernière).
+"material" = le code article seul (les chiffres), sans la description qui le suit.
+Si une date, un n° de shipment, d'outbound, le transporteur ou le client n'est écrit qu'une fois pour un groupe de lignes, recopie-le sur chaque ligne du groupe jusqu'à la valeur suivante.
+Ignore les lignes de total, sous-total, en-têtes répétés, filtres et pieds de page. Recopie les codes exactement, avec leurs zéros.
+Dans le texte, la police peut avoir perdu des lettres : « & » remplace souvent E, et C ou B peuvent manquer (remplacés par « | » ou rien). Reconstitue les noms de transporteur et de client du mieux possible (ex. « OMPAGNIE » = COMPAGNIE, « FA | RY » = FABRY), mais ne modifie jamais les codes chiffrés.
+Réponds uniquement en JSON compact : {"rows":[["date","shipment","outbound","forwarding agent","ship-to party","material",quantité,"unité"], …]}${text?`
+
+Texte du PDF (colonnes séparées par « | ») :
+${text}`:""}`;
+  msg("Lecture des chargements par Claude…");
+  let data;
+  try{ data=await sample.json(prompt,{images,modelTier:"complex",signal:ocrCtl.signal}); }
+  catch(e){ closeWait(); if(e&&e.code==="cancelled") return;
+    const m={rate_limited:"Trop de demandes pour le moment, réessayez dans quelques minutes.",image_rejected:"Le fichier n'a pas pu être envoyé (format ou taille).",invalid_json:"La réponse n'a pas pu être lue, réessayez.",refused:"Claude n'a pas pu lire ce document."};
+    return toast(m[e&&e.code]||(e&&e.msg)||"La lecture a échoué, réessayez.",true); }
+  closeWait();
+  const arr=Array.isArray(data)?data:(data&&Array.isArray(data.rows)?data.rows:[]);
+  const rows=arr.map(r=>Array.isArray(r)?(r.length>=8?{date:r[0],shipment:r[1],outbound:r[2],agent:r[3],shipto:r[4],material:r[5],qty:r[6],unit:r[7]}:{shipment:r[0],outbound:r[1],agent:r[2],shipto:r[3],material:r[4],qty:r[5],unit:r[6]}):r)
+    .filter(r=>r&&typeof r==="object"&&String(r.material||"").trim())
+    .map(r=>({date:String(r.date??"").trim(),shipment:String(r.shipment??"").trim(),outbound:String(r.outbound??"").trim(),agent:String(r.agent??"").trim(),shipto:String(r.shipto??"").trim(),material:String(r.material??"").trim(),qty:parseFloat(String(r.qty??"").replace(/\s/g,"").replace(",","."))||0,unit:String(r.unit??"").trim()}));
+  if(!rows.length) return toast("Aucune ligne de chargement n'a été trouvée dans ce document.",true);
+  const t=triState(); t.rows=rows; t.file=f.name; t.ts=Date.now(); t.only=""; triSave();
+  location.hash="tri"; render(); toast(`${rows.length} ligne(s) lue(s), ${new Set(rows.map(r=>r.shipment)).size} shipment(s).`); }
+
 /* ============ MOUVEMENTS ============ */
 const MV = {ENTREE:["Entrée","t-in"],SORTIE:["Sortie","t-out"],TRANSFERT:["Transfert","t-mv"],REBUT:["Rebut","t-rb"],BLOCAGE:["Blocage","t-rb"],DEBLOCAGE:["Déblocage","t-in"]};
 function vMoves(){
@@ -1068,12 +1352,51 @@ async function sendStockMail(){ const m=mailState();
     if((S.settings.mailTo||"")!==to && canWrite) backend.setSettings({mailTo:to});
   }catch(e){ m.busy=false; toast("Impossible de préparer le fichier Excel.",true); render(); } }
 
+/* ============ INFO / BUG POUR L'ADMINISTRATEUR ============
+   Le texte est envoyé au serveur, qui l'envoie par e-mail à l'adresse de l'administrateur (fixée côté serveur). */
+const repState = () => ui.rep ||= {type:"bug", text:"", name:null, busy:false, last:null};
+function vRep(){ const r=repState(), cfg=ST.mailCfg||{};
+  if(r.name===null) r.name=opName||"";
+  const opt=(v,t,d)=>`<label style="display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid ${r.type===v?"#2f7bd8":"#cfd8e3"};border-radius:8px;cursor:pointer;background:${r.type===v?"#e3efff":"#fff"};flex:1;min-width:200px"><input type="radio" name="rp_t" ${r.type===v?"checked":""} onchange="repState().type='${v}';render()" style="margin-top:3px"><span><b>${t}</b><br><span class="muted" style="font-size:12.5px">${d}</span></span></label>`;
+  return `<div class="card" style="max-width:760px"><h2><svg width="18" height="16" viewBox="0 0 24 22" style="vertical-align:-2px;margin-right:4px"><path d="M12 1.5 23 20.5H1z" fill="#e02424" stroke-linejoin="round"/><rect x="10.9" y="7.5" width="2.2" height="7" rx="1" fill="#fff"/><circle cx="12" cy="17.3" r="1.3" fill="#fff"/></svg>Reporter une info ou un bug à l'administrateur</h2>
+    <p class="muted" style="margin-top:0">Décrivez ce que vous avez remarqué : un problème, une erreur, une idée d'amélioration ou une simple information. Votre message est envoyé par e-mail à l'administrateur de FabLog.</p>
+    ${cfg.configured===false?`<div class="banner">L'envoi d'e-mails n'est pas encore configuré sur le serveur : le message ne pourra pas partir.</div>`:""}
+    <div class="row" style="flex-direction:column;align-items:stretch;gap:14px">
+      <div class="row" style="gap:10px;flex-wrap:wrap">${opt("bug","🐞 Un problème / bug","Quelque chose ne fonctionne pas ou donne un mauvais résultat.")}${opt("info","💡 Une info / idée","Une remarque, une suggestion, une information utile.")}</div>
+      <div class="f"><label>Votre nom</label><input id="rp_name" value="${esc(r.name)}" placeholder="ex. Jean (facultatif)" oninput="repState().name=this.value" style="max-width:320px"></div>
+      <div class="f"><label>${r.type==="bug"?"Décrivez le problème *":"Votre message *"}</label><textarea id="rp_txt" rows="10" maxlength="6000" oninput="repState().text=this.value;repCount()" placeholder="${r.type==="bug"?"Ce que vous avez fait, ce qui s'est passé, ce que vous attendiez… (écran, emplacement, produit concerné)":"Votre info ou idée…"}">${esc(r.text)}</textarea>
+        <span id="rp_cnt" class="muted" style="font-size:12px;text-align:right">${r.text.length} / 6000</span></div>
+      <div class="row" style="gap:10px;align-items:center"><button class="pri" onclick="sendReport()" ${r.busy?"disabled":""}>${r.busy?"Envoi en cours…":"✉ Envoyer à l'administrateur"}</button>
+        ${r.text&&!r.busy?`<button onclick="repState().text='';repState().last=null;render()">Effacer</button>`:""}</div>
+      ${r.last?`<div style="padding:10px 12px;border-radius:8px;${r.last.ok?"background:#e6f6ec;color:#1d6b3a":"background:#fde8e6;color:var(--bad)"}">${esc(r.last.msg)}</div>`:""}
+      <p class="muted" style="font-size:12.5px;margin:0">Sont ajoutés automatiquement au message : la date et l'heure, la version de FabLog et l'écran d'où vous venez.</p>
+    </div></div>`; }
+function repCount(){ const c=$("#rp_cnt"); if(c) c.textContent=`${repState().text.length} / 6000`; }
+function sendReport(){ const r=repState(), txt=($("#rp_txt")?.value||"").trim(), name=($("#rp_name")?.value||"").trim();
+  if(!txt){ toast(r.type==="bug"?"Décrivez le problème avant d'envoyer.":"Écrivez votre message avant d'envoyer.",true); $("#rp_txt")?.focus(); return; }
+  if(!ST.ready) return toast("Serveur non connecté : rechargez la page.",true);
+  const kind=r.type==="bug"?"Bug":"Info", now=new Date();
+  const body=`${kind} signalé(e) depuis FabLog\n\nDe : ${name||"(nom non indiqué)"}\nDate : ${now.toLocaleDateString("fr-FR")} à ${now.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}\nVersion : FabLog ${APP_VERSION}\nÉcran précédent : ${TITLES[ui.repFrom]||"—"}\n\n----- Message -----\n${txt}\n`;
+  const id=uid("RP"); r.busy=true; r.last=null; r.name=name; ST.repWait=id;
+  if(name && name!==opName){ opName=name; try{ localStorage.setItem("depot_op",name); }catch(e){} }
+  stPost({kind:"rapport", id, subject:`[FabLog] ${kind} – ${txt.replace(/\s+/g," ").slice(0,60)}${txt.length>60?"…":""}`, text:body});
+  /* Serveur ancien (sans « rapport ») ou e-mail bloqué : on ne reste pas « en cours » indéfiniment */
+  clearTimeout(ST.repTimer); ST.repTimer=setTimeout(()=>{ if(ST.repWait===id){ ST.repWait=null; repDone({ok:false,msg:"Pas de réponse du serveur : le message n'a peut-être pas été envoyé. Réessayez plus tard."}); } },60000);
+  render(); }
+function repDone(res){ const r=repState(); r.busy=false; r.last=res; if(res.ok) r.text=""; toast(res.msg,!res.ok); render(); }
+
 /* ============ GESTION DES DONNÉES (protégée par mot de passe) ============
    Le mot de passe est vérifié par le serveur ; l'accès reste ouvert jusqu'au rechargement de la page. */
 const admState = () => ui.adm ||= {ok:false, err:"", busy:false, sel:{}, q:"", type:"SORTIE", ref:""};
 function admLogin(){ const a=admState(), pwd=$("#adm_pwd")?.value||""; if(!pwd) return;
   if(!ST.ready) return toast("Serveur non connecté : rechargez la page.",true);
   a.busy=true; a.err=""; const id=uid("AD"); ST.adminWait=id; stPost({kind:"admin", id, pwd}); render(); }
+/* Adresse qui reçoit les infos / bugs : enregistrée dans les réglages du dépôt, lue par le serveur au moment de l'envoi */
+const ADMIN_MAIL_DEFAUT = "conphlo@gmail.com";
+async function admSaveMail(){ const v=($("#adm_mail")?.value||"").trim();
+  if(!/^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/.test(v)){ toast("Adresse e-mail invalide.",true); $("#adm_mail")?.focus(); return; }
+  if(v===(S.settings.adminMail||"")) return toast("Cette adresse est déjà enregistrée.");
+  await backend.setSettings({adminMail:v}); toast(`Adresse de l'administrateur : ${v}`); render(); }
 function vData(){ const a=admState();
   if(!a.ok) return `<div class="card" style="max-width:460px"><h2>🔒 Accès protégé</h2>
     <p class="muted" style="margin-top:0">Cet écran permet de supprimer du stock. Entrez le mot de passe de gestion des données.</p>
@@ -1085,12 +1408,22 @@ function vData(){ const a=admState();
   const prods=Object.keys(per).sort().filter(c=>!q||(c+" "+prodName(c)).toLowerCase().includes(q));
   Object.keys(a.sel).forEach(c=>{ if(!per[c]) delete a.sel[c]; });
   const selC=Object.keys(a.sel).filter(c=>a.sel[c]), selN=selC.reduce((s,c)=>s+per[c].n,0), selL=new Set(selC.flatMap(c=>[...per[c].locs])).size;
-  return `<div class="card"><div class="row">
+  const tab=a.tab||"prods";
+  const tabBtn=(k,t,d)=>`<button onclick="admState().tab='${k}';render()" style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 16px;min-width:240px;text-align:left;border:2px solid ${tab===k?"#2f7bd8":"#cfd8e3"};background:${tab===k?"#e3efff":"#fff"};border-radius:10px"><b style="font-size:14.5px">${t}</b><span class="muted" style="font-size:12px;font-weight:400">${d}</span></button>`;
+  const head=`<div class="card"><div class="row" style="align-items:stretch;gap:10px;flex-wrap:wrap">
+      ${tabBtn("prods","🗑 Gestion des produits en stock","Retirer tout le stock d'un ou plusieurs produits")}
+      ${tabBtn("mail","✉ Adresse e-mail de l'administrateur","Destinataire des infos et bugs signalés")}
+      <span style="flex:1"></span>
+      <button style="align-self:center" onclick="admState().ok=false;admState().sel={};render()">🔒 Verrouiller</button></div></div>`;
+  if(tab==="mail") return head+`<div class="card" style="max-width:760px;border-top:4px solid #2f7bd8"><h2>✉ Adresse e-mail de l'administrateur</h2>
+    <p class="muted" style="margin-top:0">Les infos et bugs envoyés depuis « Reporter une info ou un bug à l'administrateur » arrivent à cette adresse. Le changement s'applique tout de suite pour tous les utilisateurs.</p>
+    <div class="kv" style="margin-bottom:14px"><div>Adresse actuelle</div><div><b>${esc(S.settings.adminMail||ADMIN_MAIL_DEFAUT)}</b>${S.settings.adminMail?"":` <span class="muted">(adresse par défaut)</span>`}</div></div>
+    <form class="row" style="align-items:flex-end" onsubmit="event.preventDefault();admSaveMail()"><div class="f" style="flex:1;max-width:420px"><label>Nouvelle adresse</label><input id="adm_mail" type="email" value="${esc(S.settings.adminMail||"")}" placeholder="${esc(ADMIN_MAIL_DEFAUT)}" autocomplete="off"></div>
+      <button class="pri" type="submit" ${ro()}>Enregistrer</button></form></div>`;
+  return head+`<div class="card" style="border-top:4px solid var(--bad)"><h2 style="margin-bottom:10px">🗑 Gestion des produits en stock</h2><div class="row">
       <div class="f" style="flex:1"><label>Filtrer les produits</label><input id="adm_q" value="${esc(a.q)}" placeholder="Code ou désignation…" oninput="admState().q=this.value;render()"></div>
       <button onclick="${prods.map(c=>`admState().sel['${esc(c)}']=true;`).join("")}render()">Tout cocher${q?" (filtrés)":""}</button>
-      <button onclick="admState().sel={};render()">Tout décocher</button>
-      <span style="flex:1"></span>
-      <button onclick="admState().ok=false;admState().sel={};render()">🔒 Verrouiller</button></div></div>
+      <button onclick="admState().sel={};render()">Tout décocher</button></div></div>
   <div class="grid2">
     <div class="card"><h2>Produits en stock <span class="muted" style="font-weight:400">(${prods.length})</span></h2>
       ${prods.length?`<div class="scroll fill-h"><table class="compact"><tr><th style="width:30px"></th><th>Produit</th><th class="num">Palettes</th><th class="num">Empl.</th><th>DLC</th></tr>
@@ -1213,24 +1546,26 @@ function locDetail(lid){ const l=S.locations[lid]; if(!l) return; const xs=(byLo
   [["+ Ajouter un produit","pri",()=>{ setTimeout(()=>addNewToLoc(lid),10); }, !canWrite],...(n?[]:[["Supprimer l'emplacement","danger",()=>{ setTimeout(()=>delLoc(lid),10); }, !canWrite]]),["Fermer","pri"]]);
   document.querySelectorAll(".ov tr[data-line]").forEach(tr=>tr.onclick=()=>{ tr.closest(".ov").remove(); lineDetail(tr.dataset.line); });
 }
+/* Fenêtre ouverte depuis la fiche d'une ligne : elle reçoit un bouton « ◀ Précédent » qui rouvre la fiche */
+function fromLine(id,open){ setTimeout(()=>{ modalBack=()=>{ if(S.stock[id]) lineDetail(id); }; try{ open(); } finally { modalBack=null; } },10); }
 function lineDetail(id){ const x=S.stock[id]; if(!x||!qty(x)) return; const pr=S.products[safeId(x.product)]||{};
   const hist=Object.values(S.movements).filter(m=>m.product===x.product && dlcM(m.dlc)===dlcM(x.dlc) && (m.from===x.loc||m.to===x.loc)).sort((a,b)=>b.ts-a.ts).slice(0,10);
   modal(`${esc(x.product)} · ${esc(L(x.loc))}${esc(rowTxt(x))}`,`<div class="kv">
     <div>Produit</div><div><b class="mono">${esc(x.product)}</b>${pr.format?` <span class="muted">· ${esc(pr.format)}</span>`:""}</div>
     <div>Emplacement</div><div class="mono">${LX(x)}${multiRow(x)?` <span class="muted" style="font-family:inherit;font-size:12px">(${sumQ(sameLines(x.loc,x.product,x.dlc))} pal. sur ${sameLines(x.loc,x.product,x.dlc).length} lignes, même DLC)</span>`:""}</div>
-    <div>DLC</div><div>${dlcM(x.dlc)?`${DL(x.product,x.dlc)} ${stTag(x)}`:`<span class="muted">aucune</span>`} <button class="sm" onclick="this.closest('.ov').remove();dlcModal('${esc(id)}')" ${ro()}>✎ ${dlcM(x.dlc)?"Modifier":"Indiquer la DLC"}</button></div>
+    <div>DLC</div><div>${dlcM(x.dlc)?`${DL(x.product,x.dlc)} ${stTag(x)}`:`<span class="muted">aucune</span>`} <button class="sm" onclick="this.closest('.ov').remove();fromLine('${esc(id)}',()=>dlcModal('${esc(id)}'))" ${ro()}>✎ ${dlcM(x.dlc)?"Modifier":"Indiquer la DLC"}</button></div>
     <div>Quantité</div><div><b>${qty(x)}</b> palette(s)</div>
-    <div>Capacité de la ligne</div><div>${lineMax(x)?`<b>${lineMax(x)}</b> palettes max`:`<span class="muted">non indiquée</span>`} <button class="sm" onclick="this.closest('.ov').remove();maxModal('${esc(id)}')" ${ro()}>✎ ${lineMax(x)?"Modifier":"Indiquer"}</button></div>
-    ${x.info?`<div>Info</div><div>${infoTag(x,true)} <button class="sm" onclick="this.closest('.ov').remove();infoModal(['${esc(id)}'])" ${ro()}>✎ Modifier</button></div>`:""}
-    ${(b=>b?`<div>Blocage</div><div>${blkTag(x,true)} <button class="sm" onclick="this.closest('.ov').remove();blockLine('${esc(id)}')" ${ro()}>✎ Modifier le motif</button><br><span class="muted" style="font-size:12px">depuis le ${fmtTs(b.ts)}${b.op?" · "+esc(b.op):""} — ${blkLegacy(x)?"ancien blocage : toutes les DLC de ce produit dans cet emplacement":"cette ligne uniquement"}</span></div>`:"")(blockOf(x))}</div>
+    <div>Capacité de la ligne</div><div>${lineMax(x)?`<b>${lineMax(x)}</b> palettes max`:`<span class="muted">non indiquée</span>`} <button class="sm" onclick="this.closest('.ov').remove();fromLine('${esc(id)}',()=>maxModal('${esc(id)}'))" ${ro()}>✎ ${lineMax(x)?"Modifier":"Indiquer"}</button></div>
+    ${x.info?`<div>Info</div><div>${infoTag(x,true)} <button class="sm" onclick="this.closest('.ov').remove();fromLine('${esc(id)}',()=>infoModal(['${esc(id)}']))" ${ro()}>✎ Modifier</button></div>`:""}
+    ${(b=>b?`<div>Blocage</div><div>${blkTag(x,true)} <button class="sm" onclick="this.closest('.ov').remove();fromLine('${esc(id)}',()=>blockLine('${esc(id)}'))" ${ro()}>✎ Modifier le motif</button><br><span class="muted" style="font-size:12px">depuis le ${fmtTs(b.ts)}${b.op?" · "+esc(b.op):""} — ${blkLegacy(x)?"ancien blocage : toutes les DLC de ce produit dans cet emplacement":"cette ligne uniquement"}</span></div>`:"")(blockOf(x))}</div>
     ${isBlocked(x)?`<div class="banner" style="margin:12px 0 0">Ces palettes ne peuvent pas sortir ni être transférées, et ne sont pas proposées dans les sorties et commandes. Débloquez-les d'abord.</div>`:""}
     ${hist.length?`<h4 style="margin:16px 0 6px">Derniers mouvements</h4>${hist.map(m=>`<div style="font-size:12.5px">${fmtTs(m.ts)} · ${(MV[m.type]||[m.type])[0]} ${mq(m)} pal. ${m.from?esc(L(m.from))+" → ":""}${esc(L(m.to))} ${m.op?"· "+esc(m.op):""}</div>`).join("")}`:""}`,
-  [["+ Ajouter à cette ligne","b-blue",()=>{ setTimeout(()=>addToLine(id),10); }, !canWrite],["+ Nouvelle ligne dans cet emplacement","b-blue",()=>{ setTimeout(()=>addNewRow(id),10); }, !canWrite],["+ Nouvelle ligne dans nouvel emplacement","b-blue",()=>{ setTimeout(()=>addToNewLoc(id),10); }, !canWrite],
+  [["+ Ajouter à cette ligne","b-blue",()=>{ fromLine(id,()=>addToLine(id)); }, !canWrite],["+ Nouvelle ligne dans cet emplacement","b-blue",()=>{ fromLine(id,()=>addNewRow(id)); }, !canWrite],["+ Nouvelle ligne dans nouvel emplacement","b-blue",()=>{ fromLine(id,()=>addToNewLoc(id)); }, !canWrite],
    "sep",
-   ["Transférer","",()=>{ setTimeout(()=>transfer(id),10); }, !canWrite||isBlocked(x)],[status(x)==="bad"?"Mettre au rebut":"Sortie palette(s)","danger b-red",()=>{ setTimeout(()=>quickOut(id),10); }, !canWrite||isBlocked(x)],
+   ["Transférer","",()=>{ fromLine(id,()=>transfer(id)); }, !canWrite||isBlocked(x)],[status(x)==="bad"?"Mettre au rebut":"Sortie palette(s)","danger b-red",()=>{ fromLine(id,()=>quickOut(id)); }, !canWrite||isBlocked(x)],
    "sep",
-   ...(isFull(x)?[]:[["✔ Ligne complète","b-grey",async()=>{ await setFull(id,true); toast(`${L(x.loc)} : ligne marquée complète.`); }, !canWrite]]),["ℹ Info","b-grey",()=>{ setTimeout(()=>infoModal([id]),10); }, !canWrite],
-   isBlocked(x)?["🔓 Débloquer","b-grey",()=>{ setTimeout(()=>unblockLine(id),10); }, !canWrite]:["🔒 Bloquer","b-grey",()=>{ setTimeout(()=>blockLine(id),10); }, !canWrite],
+   ...(isFull(x)?[]:[["✔ Ligne complète","b-grey",async()=>{ await setFull(id,true); toast(`${L(x.loc)} : ligne marquée complète.`); }, !canWrite]]),["ℹ Info","b-grey",()=>{ fromLine(id,()=>infoModal([id])); }, !canWrite],
+   isBlocked(x)?["🔓 Débloquer","b-grey",()=>{ fromLine(id,()=>unblockLine(id)); }, !canWrite]:["🔒 Bloquer","b-grey",()=>{ fromLine(id,()=>blockLine(id)); }, !canWrite],
    ["Fermer","pri close b-green"]],{side:true}); }
 /* Indiquer ou corriger la DLC d'une ligne. La ligne change d'identifiant (emplacement + produit + DLC) :
    elle est recréée avec la nouvelle DLC (quantité, capacité, complet, info et blocage conservés). */
@@ -1302,17 +1637,17 @@ function trInfo(){ const info=$("#t_info"), gl=$("#t_growl"); if(!info) return; 
   info.innerHTML=`<b>${esc(L(to))}</b> : ${u} palette(s) · ${xs.length?esc(xs.map(y=>`${y.product} ${qty(y)} (${fmtD(y.dlc)})`).join(", ")):"vide"}`;
   if(k>free){ gl.style.display="flex"; gl.lastChild.textContent=` Augmenter la capacité de ${L(to)} de ${c} à ${u+k} palettes`; }
 }
-function quickOut(id){ const x=S.stock[id]; const rb=status(x)==="bad";
+function quickOut(id,preN,preRef){ const x=S.stock[id]; if(!x) return; const rb=status(x)==="bad";
   modal(rb?"Mettre au rebut":"Sortie de palettes",`<p>${esc(x.product)} · DLC ${DL(x.product,x.dlc)} · emplacement <span class="mono">${LX(x)}</span> (${qty(x)} en stock)</p>
     <div class="row"><div class="f" style="width:160px"><label>Nombre de palettes</label><input id="o_n" type="number" min="1" value="" placeholder="0"></div>
-    <div class="f" style="flex:1"><label>Référence / motif</label><input id="o_ref"></div></div>
+    <div class="f" style="flex:1"><label>Référence / motif</label><input id="o_ref" value="${esc(preRef||"")}"></div></div>
     <p class="muted" style="font-size:12px;margin:6px 0 0">Si cette ligne n'en contient pas assez, vous pourrez prendre le reste dans d'autres lignes.</p>`,
   [["Annuler"],["Confirmer","danger",async()=>{ const cur=S.stock[id], k=parseInt($("#o_n").value); if(!cur||!(k>=1)){ toast("Indiquez le nombre de palettes à sortir.",true); return false; }
     const oref=$("#o_ref").value.trim();
     if(k>qty(cur)){ if(!outMore(id,k,oref,rb)) return false; return; } // pas assez sur cette ligne : choisir les autres lignes
     if(!rb && !(await confirmFefo([{id,k}]))) return false;
     await removeQty(cur,k,rb?"REBUT":"SORTIE",oref); toast(`${k} palette(s) sortie(s) du stock.`); }]]);
-  const fo=()=>{ const el=$("#o_n"); if(el){ el.value=""; el.focus(); } }; fo(); setTimeout(fo,50); }
+  const fo=()=>{ const el=$("#o_n"); if(el){ el.value=preN||""; el.focus(); el.select(); } }; fo(); setTimeout(fo,50); }
 
 /* La ligne cliquée n'a pas assez de palettes : on la vide et on propose les autres lignes disponibles du même produit
    (même DLC d'abord, puis les plus anciennes ; lignes incomplètes avant les complètes) pour prendre le reste. */
@@ -1321,7 +1656,7 @@ function outMore(id,k,ref,rb){ const x=S.stock[id]; if(!x) return false; const h
     .sort((a,b)=>(dlcM(a.dlc)===dlcM(x.dlc)?0:1)-(dlcM(b.dlc)===dlcM(x.dlc)?0:1) || dkey(a.dlc).localeCompare(dkey(b.dlc)) || (isFull(a)?1:0)-(isFull(b)?1:0) || (a.loc===x.loc?0:1)-(b.loc===x.loc?0:1) || locSort(locOf(a.loc),locOf(b.loc)));
   const avail=sumQ(cands);
   if(!avail){ toast(`Il n'y a que ${have} palette(s) de ${x.product} disponible(s) : aucune autre ligne.`,true); return false; }
-  setTimeout(()=>{ modal(`Compléter la sortie de ${esc(x.product)}`,`<p class="muted" style="margin-top:0">La ligne <span class="mono">${LX(x)}</span> · DLC ${DL(x.product,x.dlc)} n'a que <b>${have}</b> palette(s) : elles seront toutes sorties. Il en manque <b>${miss}</b>. Choisissez dans quelles lignes les prendre${avail<miss?` (seulement ${avail} disponible(s))`:""} :</p>
+  setTimeout(()=>{ modalBack=()=>quickOut(id,k,ref); modal(`Compléter la sortie de ${esc(x.product)}`,`<p class="muted" style="margin-top:0">La ligne <span class="mono">${LX(x)}</span> · DLC ${DL(x.product,x.dlc)} n'a que <b>${have}</b> palette(s) : elles seront toutes sorties. Il en manque <b>${miss}</b>. Choisissez dans quelles lignes les prendre${avail<miss?` (seulement ${avail} disponible(s))`:""} :</p>
     <div class="scroll" style="max-height:320px"><table><tr><th>Emplacement</th><th>DLC</th><th class="num">En stock</th><th class="num">À prendre</th></tr>
     ${cands.map(y=>`<tr><td class="mono">${LX(y)}${infoTag(y)}</td><td>${DL(y.product,y.dlc)}</td><td class="num">${qty(y)}${lineMax(y)?`<span class="muted">/${lineMax(y)}</span>`:""}</td><td class="num"><input class="om_q" data-id="${esc(y.id)}" type="number" min="0" max="${qty(y)}" value="0" style="width:70px" oninput="omSum()"></td></tr>`).join("")}
     </table></div><p style="margin:8px 0 0;text-align:right">Pris dans les autres lignes : <b id="om_tot">0</b> / ${miss}</p>`,
@@ -1551,6 +1886,118 @@ function zipStore(entries){
   const e=new DataView(new ArrayBuffer(22)); e.setUint32(0,0x06054b50,true); e.setUint16(8,entries.length,true); e.setUint16(10,entries.length,true); e.setUint32(12,csize,true); e.setUint32(16,off,true);
   return new Blob([...parts,...central,new Uint8Array(e.buffer)]);
 }
+/* ============ INVENTAIRE ============
+   Feuilles de comptage imprimables, par site ou par dépôt, triées par nom de produit ou par emplacement. */
+/* keys = sites ou dépôts cochés ; off = lignes décochées (non imprimées) ; prods = produits cochés (aucun = tous) */
+function invState(){ return ui.inv ||= {by:"site", keys:new Set(), off:new Set(), prods:new Set(), sort:"product"}; }
+const invName = x => desig(x.product) || "￿" + x.product;   // produits sans désignation : à la fin
+function invCmp(sort){ return sort==="loc"
+  ? (a,b)=>locSort(locOf(a.loc),locOf(b.loc)) || invName(a).localeCompare(invName(b),"fr") || a.product.localeCompare(b.product) || dkey(a.dlc).localeCompare(dkey(b.dlc)) || rowOf(a)-rowOf(b)
+  : (a,b)=>invName(a).localeCompare(invName(b),"fr") || a.product.localeCompare(b.product) || dkey(a.dlc).localeCompare(dkey(b.dlc)) || locSort(locOf(a.loc),locOf(b.loc)) || rowOf(a)-rowOf(b); }
+const invKeys = () => invState().by==="site" ? sitesOf(allAisles()).map(([s])=>s) : allAisles().map(a=>String(a).toUpperCase());
+const invLabel = k => invState().by==="site" ? `Site ${k}` : `Dépôt ${k}`;
+/* [[clé, intitulé, lignes], …] pour les sites / dépôts cochés, toutes leurs lignes (cochées ou non) */
+function invShown(){ const v=invState(), cmp=invCmp(v.sort), aisle=x=>String(locOf(x.loc).aisle||"").toUpperCase();
+  const ls=lines().filter(x=>!v.prods.size||v.prods.has(x.product));
+  return invKeys().filter(k=>v.keys.has(k)).map(k=>[k, invLabel(k), ls.filter(x=>v.by==="site"?siteOf(aisle(x))===k:aisle(x)===k).sort(cmp)]); }
+/* Ce qui sera imprimé : [[intitulé, lignes cochées], …] */
+function invGroups(){ const v=invState(); return invShown().map(([,t,xs])=>[t,xs.filter(x=>!v.off.has(x.id))]).filter(([,xs])=>xs.length); }
+const invRem = x => [isBlocked(x)?"Bloqué"+(blkText(blockOf(x))?" : "+blkText(blockOf(x)):""):"", x.info||""].filter(Boolean).join(" · ");
+const invSortTxt = () => invState().sort==="loc" ? "par emplacement" : "par nom de produit";
+function vInv(){ const v=invState(), sh=invShown(), gs=invGroups(), tot=gs.reduce((s,[,xs])=>s+sumQ(xs),0), nl=gs.reduce((s,[,xs])=>s+xs.length,0);
+  const seg = (k,val,txt) => `<button class="${v[k]===val?"pri":""}" onclick="invSet('${k}','${val}')">${txt}</button>`;
+  const chip = k => `<label style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid ${v.keys.has(k)?"#2f7bd8":"#cfd8e3"};border-radius:8px;cursor:pointer;background:${v.keys.has(k)?"#e3efff":"#fff"};font-weight:600"><input type="checkbox" ${v.keys.has(k)?"checked":""} onchange="invKey('${k}',this.checked)">${esc(invLabel(k))}</label>`;
+  return `<div class="card"><div class="row" style="align-items:flex-end;gap:18px">
+    <div class="f"><label>Imprimer par</label><div class="row" style="gap:6px">${seg("by","site","Site")}${seg("by","depot","Dépôt")}</div></div>
+    <div class="f"><label>Trier par</label><div class="row" style="gap:6px">${seg("sort","product","Nom de produit")}${seg("sort","loc","Emplacement")}</div></div>
+    <div style="flex:1"></div>
+    <button onclick="invExcel()" ${gs.length?"":"disabled"}>⤓ Excel</button>
+    <button class="pri" onclick="invPrint()" ${gs.length?"":"disabled"}>🖨 Imprimer</button>
+  </div>
+  <div class="f" style="margin-top:14px"><label>${v.by==="site"?"Sites à imprimer":"Dépôts à imprimer"} (une page par ${v.by==="site"?"site":"dépôt"})</label>
+    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">${invKeys().map(chip).join("")}
+      <button class="sm" onclick="invAllKeys(true)">Tout cocher</button><button class="sm" onclick="invAllKeys(false)">Tout décocher</button></div></div>
+  ${invProdPicker()}
+  <p class="muted" style="margin:10px 0 0;font-size:12.5px">${!v.keys.size?`Cochez le ou les ${v.by==="site"?"sites":"dépôts"} à imprimer. Vous pourrez ensuite décocher les lignes à ne pas imprimer.`:gs.length?`À imprimer : ${gs.length} feuille(s) · ${nl} ligne(s) · <b>${tot}</b> palette(s), triées ${invSortTxt()}. Décochez les lignes que vous ne voulez pas imprimer.`:"Aucune ligne cochée pour ce choix."}</p></div>
+  ${sh.map(([k,t,xs])=>{ const on=xs.filter(x=>!v.off.has(x.id));
+    return `<div class="card"><h2><span class="x"><input type="checkbox" style="margin-right:8px;vertical-align:middle" title="Cocher / décocher toutes les lignes" ${xs.length&&on.length===xs.length?"checked":""} onclick="invGroupLines('${k}',this.checked)">${esc(t)} <span class="muted" style="font-weight:400">(${on.length}/${xs.length} lignes cochées · ${sumQ(on)} palettes)</span></span></h2>
+    ${xs.length?`<div class="scroll"><table class="compact"><tr><th style="width:26px"></th><th>Emplacement</th><th>Désignation</th><th>Produit</th><th>DLC</th><th class="num">Palettes</th><th>Remarque</th></tr>
+    ${xs.map((x,i)=>{ const off=v.off.has(x.id); return `<tr class="click${v.sort==="product"&&i&&xs[i-1].product!==x.product?" prod-sep":""}" style="${off?"opacity:.4;":""}${depotBg(x.loc)&&!off?`background:${depotBg(x.loc)}`:""}" onclick="invLine('${esc(x.id)}')"><td><input type="checkbox" ${off?"":"checked"} onclick="event.stopPropagation();invLine('${esc(x.id)}')"></td><td class="mono" style="white-space:nowrap">${LX(x)}</td><td class="desig">${esc(desig(x.product))}</td><td class="mono">${esc(x.product)}</td><td>${fmtD(x.dlc)}</td><td class="num"><b>${qty(x)}</b></td><td class="muted" style="font-size:12px">${esc(invRem(x))}</td></tr>`; }).join("")}</table></div>`:`<div class="empty">Aucun stock${v.prods.size?" pour les produits cochés":""}.</div>`}</div>`; }).join("")}`; }
+function invSet(k,val){ const v=invState(); v[k]=val; if(k==="by"){ v.keys=new Set(); v.off=new Set(); } render(); }
+/* Produits présents en stock, triés par désignation (sans désignation à la fin) */
+const invProds = () => [...new Set(lines().map(x=>x.product))].sort((a,b)=>(desig(a)||"￿"+a).localeCompare(desig(b)||"￿"+b,"fr")||a.localeCompare(b));
+/* Menu déroulant des produits : recherche + cases à cocher (prévu pour plusieurs centaines de produits) */
+function invProdPicker(){ const v=invState(), all=invProds(), q=(v.q||"").trim().toLowerCase();
+  const hits = q ? all.filter(p=>(p+" "+desig(p)).toLowerCase().includes(q)) : all;
+  const lbl = !v.prods.size ? "Tous les produits" : v.prods.size===1 ? `${[...v.prods][0]}${desig([...v.prods][0])?" – "+desig([...v.prods][0]):""}` : `${v.prods.size} produits sélectionnés`;
+  const row = p => { const on=v.prods.has(p), d=desig(p); return `<label class="invp-it" style="display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;cursor:pointer;${on?"background:#e3efff":""}"><input type="checkbox" ${on?"checked":""} onchange="invProd('${esc(p)}',this.checked)"><span class="mono" style="font-weight:600;white-space:nowrap">${esc(p)}</span><span class="muted" style="font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(d)}</span></label>`; };
+  return `<div class="f" id="invpwrap" style="margin-top:14px;position:relative;max-width:520px"><label>Produits à inventorier</label>
+    <div style="position:relative"><button type="button" onclick="invDD()" style="display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:1px solid ${v.open?"#2f7bd8":"#cfd8e3"};font-weight:${v.prods.size?700:400}"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(lbl)}</span><span>${v.open?"▴":"▾"}</span></button>
+    ${v.open?`<div style="position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:50;background:#fff;border:1px solid #cfd8e3;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:10px">
+      <input id="invq" value="${esc(v.q||"")}" placeholder="Rechercher un code ou une désignation…" autocomplete="off" oninput="invQ(this.value)" style="width:100%;box-sizing:border-box">
+      <div class="row" style="gap:6px;margin:8px 0;align-items:center;flex-wrap:wrap"><span class="muted" style="font-size:12.5px;flex:1">${hits.length} produit(s)${q?" trouvé(s)":""} · ${v.prods.size} coché(s)</span>
+        ${hits.length?`<button class="sm" onclick="invProdsSet(true)">Cocher ${q?"les résultats":"tout"}</button>`:""}${v.prods.size?`<button class="sm" onclick="invProdsSet(false)">Tout décocher</button>`:""}<button class="sm pri" onclick="invDD(false)">OK</button></div>
+      <div id="invlist" style="max-height:320px;overflow:auto;border-top:1px solid #eef2f6;padding-top:4px">${hits.length?hits.slice(0,600).map(row).join(""):`<div class="muted" style="padding:10px">Aucun produit ne correspond.</div>`}${hits.length>600?`<div class="muted" style="padding:6px 8px;font-size:12px">… affinez la recherche pour voir les autres.</div>`:""}</div></div>`:""}</div>
+    ${v.prods.size&&!v.open?`<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${[...v.prods].sort().map(p=>`<span class="tag" style="background:#e3efff;color:#163a66;font-family:inherit">${esc(p)} <a href="javascript:void 0" onclick="invProd('${esc(p)}',false)" title="Retirer" style="color:#163a66;text-decoration:none;font-weight:700;margin-left:4px">×</a></span>`).join("")}<button class="sm" onclick="invProdsSet(false)">Tous les produits</button></div>`:""}
+    ${!v.prods.size?`<div class="muted" style="font-size:12px;margin-top:4px">Aucun produit coché = tous les produits.</div>`:""}</div>`; }
+/* Re-dessine la page en gardant la recherche et la position dans la liste */
+function invRerender(focusQ){ const l=$("#invlist"), top=l?l.scrollTop:0; _minD=null; _rowsM=null; doRender();   // tout de suite (render() attend l'image suivante)
+  const l2=$("#invlist"); if(l2) l2.scrollTop=top;
+  if(focusQ){ const i=$("#invq"); if(i){ i.focus(); const n=i.value.length; i.setSelectionRange(n,n); } } }
+function invDD(open){ const v=invState(); v.open = open===undefined ? !v.open : open; if(!v.open) v.q=""; invRerender(v.open); }
+function invQ(val){ invState().q=val; invRerender(true); }
+function invProd(p,on){ const v=invState(); on?v.prods.add(p):v.prods.delete(p); invRerender(false); }
+function invProdsSet(on){ const v=invState();
+  if(!on){ v.prods=new Set(); return invRerender(false); }
+  const q=(v.q||"").trim().toLowerCase(); invProds().filter(p=>!q||(p+" "+desig(p)).toLowerCase().includes(q)).forEach(p=>v.prods.add(p)); invRerender(false); }
+/* Fermer le menu en cliquant ailleurs ou avec Échap */
+document.addEventListener("mousedown",e=>{ if(ui.inv&&ui.inv.open&&ui.view==="inventaire"&&!e.target.closest("#invpwrap")) invDD(false); });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&ui.inv&&ui.inv.open&&ui.view==="inventaire"&&!document.querySelector(".ov")) invDD(false); });
+function invKey(k,on){ const v=invState(); on?v.keys.add(k):v.keys.delete(k); render(); }
+function invAllKeys(on){ const v=invState(); v.keys=new Set(on?invKeys():[]); render(); }
+function invLine(id){ const v=invState(); v.off.has(id)?v.off.delete(id):v.off.add(id); render(); }
+function invGroupLines(k,on){ const v=invState(), g=invShown().find(([kk])=>kk===k); if(!g) return; g[2].forEach(x=>on?v.off.delete(x.id):v.off.add(x.id)); render(); }
+/* Impression via le navigateur : la fenêtre d'impression s'ouvre sur le poste de l'utilisateur */
+function invPrint(){ const gs=invGroups(); if(!gs.length) return;
+  const d=new Date().toLocaleDateString("fr-FR");
+  const page=([t,xs],i)=>`<section${i?' class="pb"':""}><div class="hd"><div><div class="t">Inventaire — ${esc(t)}</div><div class="s">Trié ${invSortTxt()} · ${xs.length} lignes · ${sumQ(xs)} palettes en stock</div></div><div class="d">Imprimé le ${d}</div></div>
+    <table><thead><tr><th>Emplacement</th><th>Produit</th><th>DLC</th><th>Palettes</th><th>Compté</th><th>Remarque</th></tr></thead><tbody>
+    ${xs.map((x,j)=>`<tr${invState().sort==="product"&&j&&xs[j-1].product!==x.product?' class="sep"':""}><td class="c b">${esc(L(x.loc))}</td><td class="m">${esc(x.product)}</td><td class="c">${fmtD(x.dlc)}</td><td class="c b">${qty(x)}</td><td></td><td class="r">${esc(invRem(x))}</td></tr>`).join("")}
+    <tr class="tot"><td colspan="3">TOTAL ${esc(t)}</td><td class="c b">${sumQ(xs)}</td><td></td><td></td></tr></tbody></table>
+    <div class="sig"><span>Compté par : ............................................</span><span>Date : ......../......../............</span><span>Signature : ..............................</span></div></section>`;
+  const html=`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Inventaire ${d}</title><style>
+    @page{size:A4 portrait;margin:12mm 10mm 14mm}
+    body{font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#000;margin:0}
+    .pb{break-before:page;page-break-before:always}
+    .hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #000;padding-bottom:4px;margin-bottom:8px}
+    .t{font-size:20pt;font-weight:700}.s{font-size:10.5pt;color:#333}.d{font-size:10.5pt}
+    table{width:100%;border-collapse:collapse}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}
+    th,td{border:1px solid #000;padding:4px 6px;vertical-align:middle}th{background:#e6e6e6;font-size:10.5pt}
+    td.c{text-align:center}td.b{font-weight:700}td.m{font-family:Consolas,monospace;font-size:10pt;white-space:nowrap}td.r{font-size:9pt}
+    th:nth-child(5),td:nth-child(5){width:28mm}tr.sep td{border-top:2px solid #000}tr.tot td{font-weight:700;background:#f2f2f2}
+    .sig{display:flex;justify-content:space-between;margin-top:14px;font-size:10.5pt}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>${gs.map(page).join("")}</body></html>`;
+  printDoc(html,"L'impression n'est pas disponible dans cet affichage : utilisez « ⤓ Excel »."); }
+/* Imprime un document HTML via la fenêtre d'impression du navigateur (imprimante du poste de l'utilisateur) */
+function printDoc(html,errMsg){
+  document.querySelectorAll("iframe.inv-print").forEach(f=>f.remove());
+  const f=document.createElement("iframe"); f.className="inv-print"; f.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0";
+  document.body.appendChild(f); const w=f.contentWindow; w.document.open(); w.document.write(html); w.document.close();
+  setTimeout(()=>{ try{ w.focus(); w.print(); }catch(e){ toast(errMsg||"L'impression n'est pas disponible dans cet affichage.",true); } },250); }
+function invExcel(){ const v=invState(), gs=invGroups(); if(!gs.length) return;
+  const used={}, sheets=gs.map(([t,xs])=>{ let n=t.replace(/[\\\/?*\[\]:]/g,"").slice(0,31); if(used[n]) n=n.slice(0,28)+" "+(++used[n]); else used[n]=1;
+    const rows=xs.map((x,i)=>{ const sep=v.sort==="product"&&i>0&&xs[i-1].product!==x.product, bg=(depotBg(x.loc)||"").replace("#","").toUpperCase()||undefined;
+      return [{v:L(x.loc),s:{b:true,bg,sep}},{v:x.product,s:{bg,sep}},{v:dlcM(x.dlc)?fmtD(x.dlc):"",s:{bg,sep}},{v:qty(x),s:{b:true,right:true,bg,sep}},{v:"",s:{bg,sep}},{v:invRem(x),s:{bg,sep}}]; });
+    rows.push([{v:"TOTAL",s:{b:true,sep:true}},{v:"",s:{sep:true}},{v:"",s:{sep:true}},{v:sumQ(xs),s:{b:true,right:true,sep:true}},{v:"",s:{sep:true}},{v:"",s:{sep:true}}]);
+    return {name:n, head:["Emplacement","Produit","DLC","Palettes","Compté","Remarque"], widths:[14,16,10,10,14,30], rows}; });
+  const d=new Date(), tag=(v.by==="site"?"site-":"depot-")+[...v.keys].sort().join("");
+  saveBlob(buildXlsx(sheets), `inventaire-${tag}-${v.sort==="loc"?"emplacement":"produit"}-${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}.xlsx`); }
+async function saveBlob(blob,name){
+  let dl=null; try{ dl=window.claude&&claude.use?await claude.use("downloads"):null; }catch(e){}
+  if(dl){ try{ await dl.save({filename:name,data:blob}); toast("Fichier Excel enregistré."); }catch(e){ if(e&&e.code!=="declined") toast("Le téléchargement n'est pas disponible ici.",true); } return; }
+  try{ const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1000); toast("Fichier Excel téléchargé."); }
+  catch(e){ toast("Le téléchargement n'est pas disponible ici.",true); } }
+
 /* Stock complet, sans filtre : trié par produit, dépôt, DLC, emplacement */
 const fullStock = () => lines().sort((a,b)=>(a.product||"").localeCompare(b.product||"") || (locOf(a.loc).aisle||"").localeCompare(locOf(b.loc).aisle||"",undefined,{numeric:true}) || dkey(a.dlc).localeCompare(dkey(b.dlc)) || locSort(locOf(a.loc),locOf(b.loc)));
 function stockWorkbook(ls=stockView(), byProd=ui.stockSort.k==="product"){
@@ -1722,6 +2169,16 @@ async function pdfToImages(buf, max){
     out.push(await new Promise(r=>c.toBlob(r,"image/jpeg",0.9))); }
   return {images:out, pages:pdf.numPages};
 }
+/* Texte d'un PDF « numérique » (export SAP…), ligne par ligne, colonnes séparées par « | ». Vide si le PDF est scanné. */
+async function pdfToText(buf){
+  const lib=await loadPdfJs(); const pdf=await lib.getDocument({data:new Uint8Array(buf)}).promise; const pages=[];
+  for(let n=1;n<=pdf.numPages;n++){ const page=await pdf.getPage(n); const tc=await page.getTextContent(); const rows=[];
+    for(const it of tc.items){ const s=String(it.str||""); if(!s.trim()) continue; const x=it.transform[4], y=it.transform[5];
+      let r=rows.find(r=>Math.abs(r.y-y)<3); if(!r){ r={y,items:[]}; rows.push(r); } r.items.push({x,s,w:it.width||0}); }
+    rows.sort((a,b)=>b.y-a.y);
+    pages.push(rows.map(r=>{ r.items.sort((a,b)=>a.x-b.x); let out="", end=null;
+      for(const it of r.items){ out += end===null ? it.s : (it.x-end>4 ? " | " : (it.x-end>1.2?" ":"")) + it.s; end=it.x+it.w; } return out; }).join("\n")); }
+  return {text:pages.map((p,i)=>`--- Page ${i+1} ---\n${p}`).join("\n"), pages:pdf.numPages, chars:pages.join("").replace(/\s/g,"").length}; }
 const ONLINE_URL="https://claude.ai/artifact/FCEwewqa2Jy3E1YRdpeDDo";
 async function claudeThen(sel,what){ $(sel).click(); }
 function claudeNeeded(what){ modal("Lecture par Claude indisponible",`<p>${what} utilise Claude pour lire le document, mais le serveur n'est pas encore connecté. Rechargez la page puis réessayez.</p>`,[["Fermer","pri"]]); }
@@ -1899,8 +2356,11 @@ document.addEventListener("click",e=>{ if(!e.target.closest(".search")) $("#qres
 
 /* ============ OUTILS ============ */
 /* opts.side : boutons en colonne sur la droite de la fenêtre ; "sep" dans actions = séparateur */
+/* Si modalBack est défini au moment où une fenêtre s'ouvre, elle reçoit un bouton « ◀ Précédent » qui la ferme et rouvre la fenêtre d'avant */
+let modalBack=null;
 function modal(title, body, actions, opts){
   const side=!!(opts&&opts.side);
+  if(modalBack){ const back=modalBack; modalBack=null; actions=[["◀ Précédent","back",()=>{ setTimeout(back,10); }], ...actions]; }
   const ov=document.createElement("div"); ov.className="ov";
   const acts=`<div class="acts">${actions.map((a,i)=>Array.isArray(a)?`<button data-i="${i}" class="${a[1]||""}" ${a[3]?"disabled":""}>${a[0]}</button>`:`<hr class="asep">`).join("")}</div>`;
   ov.innerHTML = side ? `<div class="modal side"><h3>${title}</h3><div class="side-wrap"><div class="side-body">${body}</div>${acts}</div></div>`
@@ -1916,7 +2376,7 @@ function modal(title, body, actions, opts){
     if(!t.matches || !t.matches("input:not([type=checkbox]):not([type=radio]):not([type=file]),select")) return;
     e.preventDefault(); t.blur(); if(!ov.isConnected) return; // valide d'abord la saisie (événements « change »)
     let i=-1; actions.forEach((a,k)=>{ if(a[2] && !a[3] && /\b(pri|danger)\b/.test(a[1]||"")) i=k; });
-    if(i<0) actions.forEach((a,k)=>{ if(a[2] && !a[3]) i=k; });
+    if(i<0) actions.forEach((a,k)=>{ if(a[2] && !a[3] && !/\bback\b/.test(a[1]||"")) i=k; });
     const b=i>=0 && ov.querySelector(`.acts button[data-i="${i}"]`); if(!b || b.disabled) return;
     e.preventDefault(); b.click(); });
   document.body.appendChild(ov);
