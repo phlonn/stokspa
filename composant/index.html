@@ -709,7 +709,7 @@ function vStock(){
     ${ST.scanOk?`<button class="yellow" onclick="scanNow()" ${ro()} title="Ouvre la fenêtre de numérisation de Windows, puis lit le relevé scanné">🖨 Scanner un document</button>`:""}
   </div></div>
   <div class="grid2 stock-cols">
-  <div class="card"><h2><span class="x">Stock par emplacement <span class="muted" style="font-weight:400">(${ls.length} lignes)</span></span><select onchange="ui.stockSort={k:this.value,dir:1};render()" style="font-size:12.5px;padding:4px 8px">${[["product","Trier : produit, dépôt, DLC"],["dlc","Trier : DLC, produit, emplacement"],["loc","Trier : emplacement, produit, DLC"]].map(([v,t])=>`<option value="${v}" ${ui.stockSort.k===v?"selected":""}>${t}</option>`).join("")}${ui.stockSort.k==="qty"?`<option value="qty" selected>Trier : palettes</option>`:""}</select></h2>
+  <div class="card"><h2><span class="x">Stock par emplacement <span class="muted" style="font-weight:400">(${ls.length} lignes)</span></span><button class="sm pri" onclick="newProdLine()" ${canWrite?"":"disabled"} title="Créer une ligne pour un produit qui n'est pas encore en stock" style="margin-right:8px">＋ Nouveau produit</button><select onchange="ui.stockSort={k:this.value,dir:1};render()" style="font-size:12.5px;padding:4px 8px">${[["product","Trier : produit, dépôt, DLC"],["dlc","Trier : DLC, produit, emplacement"],["loc","Trier : emplacement, produit, DLC"]].map(([v,t])=>`<option value="${v}" ${ui.stockSort.k===v?"selected":""}>${t}</option>`).join("")}${ui.stockSort.k==="qty"?`<option value="qty" selected>Trier : palettes</option>`:""}</select></h2>
     ${(()=>{ const sel=ui.stockSel; for(const id of [...sel]) if(!S.stock[id]) sel.delete(id); if(!sel.size) return "";
       return `<div class="row" style="gap:8px;align-items:center;margin:-4px 0 10px;padding:8px 10px;background:#fff7b3;border-radius:8px;flex-wrap:wrap"><b>${sel.size} ligne(s) sélectionnée(s)</b>
         <button class="sm pri" onclick="selFull(true)" ${ro()}>✔ Marquer complètes</button><button class="sm" onclick="selFull(false)" ${ro()}>Retirer « complet »</button><button class="sm" onclick="infoModal([...ui.stockSel])" ${ro()}>ℹ Info</button><button class="sm danger" onclick="selBlock()" ${ro()}>🔒 Bloquer</button><button class="sm" onclick="selUnblock()" ${ro()}>🔓 Débloquer</button><button class="sm" onclick="ui.stockSel.clear();render()">Désélectionner</button></div>`; })()}
@@ -1834,6 +1834,45 @@ function addNewToLoc(lid){ const l=S.locations[lid]; if(!l) return;
     toast(`${k} palette(s) ${code} ajoutée(s) à ${L(lid)}${isNew?" — nouveau produit créé":""}.`); }, !canWrite]]);
   setTimeout(()=>$("#np_code")?.focus(),30);
 }
+/* Stock palettes › « ＋ Nouveau produit » : nouvelle ligne pour un produit qui n'est pas encore en stock.
+   Le produit est créé s'il n'existe pas, l'emplacement aussi. */
+function newProdLine(){ if(!canWrite) return;
+  const inStock=new Set(lines().map(x=>x.product)), bl=byLoc(), all=Object.values(S.locations).sort(locSort);
+  const free=Object.values(S.products).filter(p=>!inStock.has(p.code)).sort((a,b)=>a.code.localeCompare(b.code,"fr",{numeric:true}));
+  modal("Nouvelle ligne · produit pas encore en stock",`<p class="muted" style="margin-top:0">Si le code produit n'existe pas encore, il est créé. Si l'emplacement n'existe pas encore (ex. <span class="mono">F53</span>), il est créé aussi.</p>
+    <div class="row" style="flex-direction:column;align-items:stretch;gap:10px">
+      <div class="f"><label>Code produit *</label><input id="np_code" class="mono" list="np_list" autocomplete="off" placeholder="ex. 13052304054" oninput="npLineHint()">
+        <datalist id="np_list">${free.map(p=>`<option value="${esc(p.code)}">`).join("")}</datalist><span id="np_hint" class="muted" style="font-size:12px;min-height:16px"></span></div>
+      <div class="f"><label>Emplacement *</label><input id="nl_to" class="mono" list="nl_list" autocomplete="off" placeholder="ex. D303" oninput="nlInfo()">
+        <datalist id="nl_list">${all.map(l=>{ const xs=bl[l.id]||[]; return `<option value="${esc(L(l.id))}">${sumQ(xs)} pal. · ${xs.length?esc(xs.map(z=>z.product+" "+qty(z)).join(", ")):"vide"}</option>`; }).join("")}</datalist></div>
+      <div id="nl_info" class="muted" style="font-size:12.5px;min-height:18px"></div>
+      <div class="row" style="gap:12px;flex-wrap:wrap"><div class="f" style="width:150px"><label>Nombre de palettes *</label><input id="nl_n" type="number" min="1" placeholder="0"></div>
+        <div class="f" style="width:150px"><label>DLC (MM/AA)</label><input id="nl_d" placeholder="vide = sans DLC"></div>
+        <div class="f" style="width:190px"><label>Capacité max de la ligne</label><input id="nl_max" type="number" min="1" placeholder="vide = pas de limite"></div></div>
+      <div id="nl_capf" style="display:none"></div><label id="nl_growl" style="display:none"></label>
+      <div class="f"><label>Référence (bon de livraison…)</label><input id="nl_ref"></div></div>`,
+  [["Annuler"],["Créer la ligne","pri",async()=>{
+    const code=($("#np_code").value||"").trim().toUpperCase(), raw=($("#nl_to").value||"").trim(), t=nlDest();
+    const k=parseInt($("#nl_n").value), dRaw=$("#nl_d").value.trim(), dlc=dRaw===""?"":parseDlcCell(dRaw), mRaw=$("#nl_max").value.trim(), m=mRaw===""?0:parseInt(mRaw);
+    if(!code){ toast("Indiquez le code produit.",true); return false; }
+    if(lines().some(x=>x.product===code)){ toast(`${code} est déjà en stock : ajoutez les palettes avec le bouton + de sa ligne.`,true); return false; }
+    if(!t){ toast(raw?`Code d'emplacement illisible « ${raw} » (ex. D303).`:"Indiquez l'emplacement.",true); return false; }
+    if(!(k>=1)){ toast("Indiquez le nombre de palettes.",true); return false; }
+    if(dlc===null){ toast(`DLC illisible « ${dRaw} » : utilisez le format MM/AA.`,true); return false; }
+    if(mRaw!=="" && !(m>=1)){ toast("Capacité max invalide.",true); return false; }
+    if(m && k>m){ toast(`${k} palettes dépassent la capacité max de la ligne (${m}).`,true); return false; }
+    const isNew=!S.products[safeId(code)];
+    if(isNew) await backend.put("products",safeId(code),{code,name:"",format:"",perPallet:""});
+    if(t.isNew) await backend.put("locations",t.id,{aisle:t.aisle,pos:t.pos,level:0});
+    const id=lineId(t.id,code,dlc,1);
+    await addRaw(t.id,code,dlc,k,1);
+    if(m) await setLineField(id,{max:m, full:k>=m});
+    await logMove({type:"ENTREE",product:code,dlc,qty:k,from:"",to:t.id,ref:$("#nl_ref").value.trim()});
+    toast(`Ligne créée : ${k} palette(s) ${code} en ${L(t.id)}${isNew?" — nouveau produit":""}${t.isNew?" — emplacement créé":""}.`); }]]);
+  setTimeout(()=>$("#np_code")?.focus(),30); }
+function npLineHint(){ const c=($("#np_code").value||"").trim().toUpperCase(), h=$("#np_hint"); if(!h) return;
+  h.style.color = c && lines().some(x=>x.product===c) ? "#b00" : "";
+  h.textContent = !c ? "" : lines().some(x=>x.product===c) ? "Ce produit est déjà en stock." : S.products[safeId(c)] ? "Produit connu, pas encore en stock." : "Nouveau produit : il sera créé."; }
 function npHint(){ const c=$("#np_code").value.trim().toUpperCase(), h=$("#np_hint"); if(!h) return; h.textContent = c && !S.products[safeId(c)] ? "Nouveau produit : il sera créé." : ""; }
 
 /* Ajout de palettes de ce produit dans un AUTRE emplacement (existant ou à créer). */
@@ -1926,7 +1965,10 @@ function maxModal(id){ const x=S.stock[id]; if(!x) return;
   [["Annuler"],["Enregistrer","pri",async()=>{ const raw=$("#mx_v").value.trim(), v=raw===""?0:parseInt(raw);
     if(raw!=="" && !(v>=1)){ toast("Capacité invalide.",true); return false; }
     if(v && v<qty(x)){ toast(`Il y a déjà ${qty(x)} palettes sur cette ligne.`,true); return false; }
-    await setLineField(id,{max:v||0}); if(v && qty(x)>=v) await setFull(id,true);
+    /* « complet » suit la nouvelle capacité : complet si la ligne l'atteint, sinon plus complet.
+       Sans limite : la ligne n'est plus complète si elle ne l'était qu'à cause de l'ancienne capacité. */
+    const n=qty(x), old=lineMax(x), full = v ? n>=v : (old && n>=old ? false : !!x.full);
+    await setLineField(id,{max:v||0, full});
     toast(v?`Capacité de la ligne : ${v} palettes.`:"Limite de la ligne enlevée."); }, !canWrite]]);
   setTimeout(()=>{ const i=$("#mx_v"); if(i){ i.focus(); i.select(); } },30); }
 function nrInfo(inp){ const gl=$("#nr_growl"); if(!gl||!ui.nr) return; const {u,c}=ui.nr, k=parseInt($("#"+(inp||"nr_n")).value)||0;
