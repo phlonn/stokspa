@@ -69,6 +69,16 @@ def mdp_admin() -> str:
     return reglage("mot_de_passe_admin")
 
 
+MAIL_ADMIN = "conphlo@gmail.com"  # adresse par défaut ; peut être remplacée par « mail_admin » dans les secrets
+
+
+def mail_admin() -> str:
+    """Adresse de l'administrateur qui reçoit les infos et bugs signalés depuis l'application :
+    celle choisie dans « Gestion des données » (réglage adminMail), sinon les secrets, sinon l'adresse par défaut."""
+    choisie = str(((st.session_state.get("donnees") or {}).get("settings") or {}).get("adminMail") or "").strip()
+    return choisie or reglage("mail_admin") or MAIL_ADMIN
+
+
 def config_mail() -> dict:
     return {
         "utilisateur": reglage("smtp_utilisateur"),
@@ -131,6 +141,13 @@ if isinstance(msg, dict) and msg.get("id") and msg["id"] != ss.dernier:
             try:
                 dest = courriel.envoyer(config_mail(), msg.get("to", ""), msg.get("subject", ""), msg.get("text", ""), msg.get("file") or {})
                 ss.mail = {"id": msg["id"], "ok": True, "msg": "E-mail envoyé à " + ", ".join(dest) + "."}
+            except courriel.CourrielError as e:
+                ss.mail = {"id": msg["id"], "ok": False, "msg": str(e)}
+        elif genre == "rapport":
+            # Info ou bug signalé par un utilisateur : toujours envoyé à l'administrateur (adresse fixée ici, pas par la page)
+            try:
+                courriel.envoyer(config_mail(), mail_admin(), str(msg.get("subject", ""))[:200], str(msg.get("text", ""))[:8000], None)
+                ss.mail = {"id": msg["id"], "ok": True, "msg": "Merci ! Votre message a été envoyé à l'administrateur."}
             except courriel.CourrielError as e:
                 ss.mail = {"id": msg["id"], "ok": False, "msg": str(e)}
         elif genre == "scan":
