@@ -139,7 +139,8 @@ if isinstance(msg, dict) and msg.get("id") and msg["id"] != ss.dernier:
                 ss.admin = {"id": msg["id"], "ok": ok, "msg": "" if ok else "Mot de passe incorrect."}
         elif genre == "mail":
             try:
-                dest = courriel.envoyer(config_mail(), msg.get("to", ""), msg.get("subject", ""), msg.get("text", ""), msg.get("file") or {})
+                dest = courriel.envoyer(config_mail(), msg.get("to", ""), msg.get("subject", ""), msg.get("text", ""), msg.get("file") or {},
+                                        str(msg.get("html") or ""))
                 ss.mail = {"id": msg["id"], "ok": True, "msg": "E-mail envoyé à " + ", ".join(dest) + "."}
             except courriel.CourrielError as e:
                 ss.mail = {"id": msg["id"], "ok": False, "msg": str(e)}

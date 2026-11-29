@@ -27,8 +27,9 @@ def destinataires(texte: str) -> list[str]:
     return adresses
 
 
-def envoyer(cfg: dict, a: str, objet: str, texte: str, fichier: dict | None) -> list[str]:
+def envoyer(cfg: dict, a: str, objet: str, texte: str, fichier: dict | None, html: str = "") -> list[str]:
     """cfg : utilisateur, mot_de_passe, hote, port. fichier : {"name", "data" (base64)} ou None (sans pièce jointe).
+    html : version mise en forme du message (ex. tableau), le texte restant la version de secours.
     Renvoie les destinataires."""
     if not cfg.get("utilisateur") or not cfg.get("mot_de_passe"):
         raise CourrielError("L'envoi d'e-mails n'est pas configuré : voir « Envoi du stock par e-mail » dans le README.")
@@ -38,16 +39,19 @@ def envoyer(cfg: dict, a: str, objet: str, texte: str, fichier: dict | None) -> 
     m["To"] = ", ".join(dest)
     m["Subject"] = (objet or "Stock du dépôt").strip()[:200]
     m.set_content(texte or "")
+    if html:
+        m.add_alternative(str(html)[:500000], subtype="html")
     if fichier:
         try:
             contenu = base64.b64decode(fichier["data"], validate=True)
         except Exception as e:
             raise CourrielError("Pièce jointe illisible.") from e
+        nom = re.sub(r"[^\w.\-]", "_", fichier.get("name") or "stock.xlsx")
         m.add_attachment(
             contenu,
             maintype="application",
-            subtype="vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            filename=re.sub(r"[^\w.\-]", "_", fichier.get("name") or "stock.xlsx"),
+            subtype="pdf" if nom.lower().endswith(".pdf") else "vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            filename=nom,
         )
     hote, port = cfg.get("hote") or "smtp.gmail.com", int(cfg.get("port") or 465)
     try:
