@@ -538,7 +538,7 @@ async function logMove(m){ await backend.put("movements",uid("MV"),{...m,ts:Date
 
 /* ============ ROUTAGE ============ */
 const TITLES = {accueil:"Tableau de bord",plan:"Plan du dépôt",stock:"Stock palettes",reception:"Réception de palettes",sortie:"Sortie de palettes (FEFO)",commande:"Préparation de commande",mouvements:"Historique des mouvements",parametres:"Produits & emplacements",mail:"Envoyer le stock par mail",donnees:"Gestion des données",inventaire:"Inventaire",tri:"Tri des chargements",rapport:"Reporter une info ou un bug",apropos:"À propos"};
-const APP_VERSION = "1.4", APP_MAJ = "29/11/2026";   // à changer à chaque nouvelle version
+const APP_VERSION = "1.5", APP_MAJ = "30/11/2026";   // à changer à chaque nouvelle version
 { const v = document.getElementById("ver"); if (v) v.textContent = "FabLog v" + APP_VERSION; }
 function vAbout(){ return `<div class="card" style="max-width:620px"><h2>FabLog</h2>
   <div class="kv"><div>Application</div><div>Gestion du stock de palettes de boisson pour le compte de Spadel S.A.</div>
@@ -547,6 +547,13 @@ function vAbout(){ return `<div class="card" style="max-width:620px"><h2>FabLog<
   <h3 style="margin:18px 0 6px;font-size:14px">Historique des versions <span class="muted" style="font-weight:400;font-size:12px">(faites défiler pour voir les versions précédentes)</span></h3>
   <div class="about-log" style="max-height:calc(100vh - 330px);min-height:200px;overflow-y:auto;border:1px solid #dde3ea;border-radius:8px;padding:4px 14px 12px;background:#fafbfc">
   <h2 style="margin-top:10px">Version ${APP_VERSION} — Dernière mise à jour le ${APP_MAJ}</h2>
+  <ul style="margin:6px 0 0;padding-left:20px;line-height:1.7">
+    <li>Stock palettes : nouveau bouton « ＋ Nouveau produit » (à gauche de « Trier ») pour créer la ligne d'un produit pas encore en stock, avec emplacement, palettes, DLC et capacité max.</li>
+    <li>Stock palettes : en augmentant la capacité max d'une ligne, la mention « complet » disparaît si la ligne n'est plus pleine.</li>
+    <li>Tri des chargements : désignations et colonne « Order qty » retirées ; le choix du site, renommé « Charger en : », est placé à gauche de chaque shipment, les sites l'un sous l'autre.</li>
+    <li>Liste des chargements : l'e-mail, le PDF et la liste imprimée présentent le même tableau ; titres des groupes en grand, en gras et en rouge ; « (Fab1 + Fab2) » en rouge et gras sur fond jaune.</li>
+  </ul>
+  <h2 style="margin-top:18px;font-size:15px">Version 1.4 — 29/11/2026</h2>
   <ul style="margin:6px 0 0;padding-left:20px;line-height:1.7">
     <li>Tri des chargements : un chargement peut être fait sur les deux sites (« Fab1 + Fab2 »), avec répartition automatique des produits ou choix à la main des palettes à charger sur chaque site.</li>
     <li>Liste des chargements : mention « Fab1 + Fab2 » et détail des produits à charger sur chaque site ; n° de shipment sans les « 000 », en grand et en gras.</li>
@@ -1175,7 +1182,7 @@ function vTri(){ const t=triState(), every=t.rows.length?triShipments():[];
   const bySite={}; shs.forEach(s=>{ const ks=s.site===TRI_BOTH?Object.keys(SITES):[s.site||"none"]; ks.forEach(k=>{ (bySite[k] ||= {n:0,p:0}); bySite[k].n++; bySite[k].p+=sitePal(s,k); }); });
   triLast={shs, day:t.day?dayTxt(t.day):"", agents:[...t.agents]};
   const siteBtn=(sh,s)=>{ const on=sh.site===s, can=s===TRI_BOTH?(sh.ok.length>0||sh.both):sh.ok.includes(s), lbl=s===TRI_BOTH?Object.keys(SITES).join(" + "):s;
-    return `<button class="sm" onclick="triAssign('${esc(sh.no)}','${s}')" title="${can?(s===TRI_BOTH?"Le chargement peut être fait en prenant sur les deux sites":"Tout le chargement est disponible sur "+s):"Stock incomplet"+(s===TRI_BOTH?" même sur les deux sites":" sur "+s)}" style="font-weight:700;${on?`background:${can?"#2e9d5b":"#d97706"};color:#fff;border-color:transparent`:""}">${on?"✔ ":""}${lbl}${!can?" ⚠":""}</button>`; };
+    return `<button class="sm" onclick="triAssign('${esc(sh.no)}','${s}')" title="${can?(s===TRI_BOTH?"Le chargement peut être fait en prenant sur les deux sites":"Tout le chargement est disponible sur "+s):"Stock incomplet"+(s===TRI_BOTH?" même sur les deux sites":" sur "+s)}" style="width:100%;text-align:left;font-weight:700;${on?`background:${can?"#2e9d5b":"#d97706"};color:#fff;border-color:transparent`:""}">${on?"✔ ":""}${lbl}${!can?" ⚠":""}</button>`; };
   const badge=sh=> sh.ok.length===2 ? `<span class="tag t-ok" style="font-size:13px">✔ Fab1 ou Fab2</span>` : sh.ok.length ? `<span class="tag t-ok" style="font-size:13px">✔ ${sh.ok[0]}</span>` : sh.both ? `<span class="tag" style="font-size:13px;background:#fff1d6;color:#8a5a00">⇄ Possible sur Fab1 + Fab2</span>` : `<span class="tag t-bad" style="font-size:13px">✖ Impossible, même sur les 2 sites</span>`;
   const fx=s=>[...s].join(", ")||"—";
   return `<div class="card"><div class="row" style="align-items:center;gap:10px;flex-wrap:wrap">
@@ -1202,21 +1209,22 @@ function vTri(){ const t=triState(), every=t.rows.length?triShipments():[];
       <button class="sm pri" onclick="triListModal()" ${Object.keys(SITES).some(s=>(bySite[s]||{}).n)?"":"disabled"}>🖨 Liste des chargements…</button>
       <span class="muted" style="font-size:12px;flex-basis:100%">Choisissez le site sur chaque chargement (ou « Fab1 + Fab2 » pour le partager). Les palettes d'un chargement attribué sont réservées : la disponibilité des autres chargements en tient compte. Un chargement partagé compte dans les deux sites.</span></div></div>
   ${t.siteF&&!view.length?`<div class="card"><div class="empty">Aucun chargement ${t.siteF==="none"?"non attribué":"attribué à "+t.siteF} dans cette sélection.</div></div>`:""}
-  ${view.map(sh=>`<div class="card" style="border-left:5px solid ${sh.ok.length||sh.site?"#2e9d5b":sh.both?"#e0a100":"#c9372c"}${sh.site?";background:#f6fbf7":""}">
+  ${view.map(sh=>`<div class="card" style="border-left:5px solid ${sh.ok.length||sh.site?"#2e9d5b":sh.both?"#e0a100":"#c9372c"}${sh.site?";background:#f6fbf7":""};display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">
+    <div style="flex:0 0 150px;display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:8px;background:${sh.site?"#e6f6ec":"#f4f6f9"}">
+      <b style="font-size:13px">Charger en :</b>${[...Object.keys(SITES),TRI_BOTH].map(s=>siteBtn(sh,s)).join("")}
+      ${sh.site?`<button class="sm" style="width:100%" onclick="triAssign('${esc(sh.no)}','')">Retirer</button>${sh.site===TRI_BOTH?(sh.both||sh.ok.length?`<span style="font-size:12.5px;color:#1d6b3a;font-weight:600">${Object.keys(SITES).map(s=>`${s} : ${sitePal(sh,s)} pal.`).join("<br>")}</span>`:`<span style="font-size:12.5px;color:#b45309;font-weight:600">⚠ Stock incomplet même sur les 2 sites</span>`):!sh.ok.includes(sh.site)?`<span style="font-size:12.5px;color:#b45309;font-weight:600">⚠ Stock incomplet sur ${sh.site}</span>`:""}`:`<span class="muted" style="font-size:12.5px">non attribué</span>`}</div>
+    <div style="flex:1 1 420px;min-width:0">
     <div class="row" style="gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
       <div><div class="muted" style="font-size:11.5px">CHARGEMENT PRÉVU</div><b style="font-size:17px">${sh.time!=null?new Date(sh.time).toLocaleString("fr-FR",{weekday:"short",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"—"}</b></div>
       <div><div class="muted" style="font-size:11.5px">SHIPMENT</div><b class="mono" style="font-size:17px">${esc(triNo(sh.no))}</b></div>
       <div>${badge(sh)}</div>
       <div style="flex:1"></div><div><b>${sh.total}</b> palette(s)</div></div>
-    <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap;margin:-2px 0 10px;padding:8px 10px;border-radius:8px;background:${sh.site?"#e6f6ec":"#f4f6f9"}">
-      <b style="font-size:13px">Exécuté sur :</b>${[...Object.keys(SITES),TRI_BOTH].map(s=>siteBtn(sh,s)).join("")}
-      ${sh.site?`<button class="sm" onclick="triAssign('${esc(sh.no)}','')">Retirer</button>${sh.site===TRI_BOTH?(sh.both||sh.ok.length?`<span style="font-size:12.5px;color:#1d6b3a;font-weight:600">${Object.keys(SITES).map(s=>`${s} : ${sitePal(sh,s)} pal.`).join(" · ")}</span>`:`<span style="font-size:12.5px;color:#b45309;font-weight:600">⚠ Stock incomplet même sur les 2 sites</span>`):!sh.ok.includes(sh.site)?`<span style="font-size:12.5px;color:#b45309;font-weight:600">⚠ Stock incomplet sur ${sh.site}</span>`:""}`:`<span class="muted" style="font-size:12.5px">non attribué</span>`}</div>
     <div class="kv" style="font-size:13px;margin-bottom:8px">${sh.time==null&&sh.date.size?`<div>Chargement prévu</div><div>${esc(fx(sh.date))}</div>`:""}<div>Outbound</div><div class="mono">${esc(fx(sh.outb))}</div><div>Transporteur</div><div>${esc(fx(sh.agent))}</div><div>Destinataire</div><div>${esc(fx(sh.shipto))}</div></div>
     ${!sh.ok.length?`<div style="font-size:13px;margin:0 0 8px;color:#a12a20">${sh.unknown.length?`Article(s) absent(s) du stock FabLog : ${sh.unknown.map(m=>`<b class="mono">${esc(m.mat)}</b>`).join(", ")}. `:""}${sh.sites.filter(x=>x.short.some(y=>y.m.code)).map(x=>`<b>${x.s}</b> : il manque ${x.short.filter(y=>y.m.code).map(y=>`${y.m.pal-y.have} pal. de <span class="mono">${esc(y.m.code)}</span>`).join(", ")}`).join(" · ")}${!sh.unknown.length?(sh.both?(sh.site===TRI_BOTH?"":`<br><b style="color:#8a5a00">⇄ Possible en prenant sur les deux sites : choisissez « Fab1 + Fab2 ».</b>`):sh.bothShort.length?`<br><b>Même sur les 2 sites</b>, il manque ${sh.bothShort.map(y=>`${y.m.pal-y.have} pal. de <span class="mono">${esc(y.m.code)}</span>`).join(", ")}`:""):""}</div>`:""}
-    <div class="scroll"><table class="compact"><tr><th>Material</th><th>Désignation</th><th class="num">Order qty</th><th class="num">Palettes</th>${Object.keys(SITES).map(s=>`<th class="num">Dispo ${s}</th>`).join("")}${sh.site===TRI_BOTH?`<th class="num" style="background:#e6f6ec">À prendre</th>`:""}</tr>
-      ${sh.mats.map(m=>`<tr><td class="mono">${esc(m.code||m.mat)}${m.code?"":` <span class="tag t-bad">pas en stock</span>`}</td><td class="desig">${esc(m.code?desig(m.code):"")}</td><td class="num">${m.qty} ${esc([...m.units].join("/"))}</td><td class="num"><b>${m.pal}</b>${m.notes.length||m.doubt?` <span title="${esc([...new Set(m.notes)].join(" ; "))}" style="cursor:help;color:${m.doubt?"#c9372c":"#8a97a6"}">ⓘ</span>`:""}</td>
+    <div class="scroll"><table class="compact"><tr><th>Material</th><th class="num">Palettes</th>${Object.keys(SITES).map(s=>`<th class="num">Dispo ${s}</th>`).join("")}${sh.site===TRI_BOTH?`<th class="num" style="background:#e6f6ec">À prendre</th>`:""}</tr>
+      ${sh.mats.map(m=>`<tr><td class="mono">${esc(m.code||m.mat)}${m.code?"":` <span class="tag t-bad">pas en stock</span>`}</td><td class="num"><b>${m.pal}</b>${m.notes.length||m.doubt?` <span title="${esc([...new Set(m.notes)].join(" ; "))}" style="cursor:help;color:${m.doubt?"#c9372c":"#8a97a6"}">ⓘ</span>`:""}</td>
         ${Object.keys(SITES).map(s=>{ const h=m.code?(sh.av[s]?.[m.code]||0):0, ok=m.code&&h>=m.pal; return `<td class="num" style="font-weight:700;color:${ok?"#2e9d5b":"#c9372c"}">${h}${ok?" ✔":" ✖"}</td>`; }).join("")}${sh.site===TRI_BOTH?`<td style="white-space:nowrap;background:#f0faf3">${m.code&&sh.alloc?.[m.code]?triAllocCell(sh,m):`<span style="color:#c9372c">—</span>`}</td>`:""}</tr>`).join("")}</table></div>
-    ${sh.site===TRI_BOTH&&t.manual?.[sh.no]?`<div style="text-align:right;margin-top:6px"><button class="sm" onclick="triManualReset('${esc(sh.no)}')">↺ Répartition automatique</button></div>`:""}</div>`).join("")}`}`; }
+    ${sh.site===TRI_BOTH&&t.manual?.[sh.no]?`<div style="text-align:right;margin-top:6px"><button class="sm" onclick="triManualReset('${esc(sh.no)}')">↺ Répartition automatique</button></div>`:""}</div></div>`).join("")}`}`; }
 /* Cellule « À prendre » d'un chargement partagé : palettes à charger à Fab1 et à Fab2, modifiables */
 function triAllocCell(sh,m){ const a=sh.alloc[m.code], SK=Object.keys(SITES), no=esc(sh.no), c=esc(m.code);
   const over=SK.filter(s=>(a[s]||0)>(sh.av[s]?.[m.code]||0)), sum=SK.reduce((x,s)=>x+(a[s]||0),0);
@@ -1258,9 +1266,9 @@ function triListData(sites){ const L0=triLast, fx=s=>[...s].join(", ")||"—";
     /* Chargement partagé : produits à charger sur chaque site, avec les palettes */
     /* items : texte ; list : mêmes produits en colonnes (code, désignation, palettes) pour le tableau du mail */
     if(x.site===TRI_BOTH) r.detail=Object.keys(SITES).map(site=>{ const ms=x.mats.filter(m=>m.code&&(x.alloc?.[m.code]?.[site]||0)>0);
-      return {site, items:ms.map(m=>`${m.code}${desig(m.code)?" "+desig(m.code):""} : ${x.alloc[m.code][site]} pal.`), list:ms.map(m=>({code:m.code, desig:desig(m.code)||"", pal:x.alloc[m.code][site]}))}; }).filter(d=>d.items.length);
+      return {site, items:ms.map(m=>`${m.code} : ${x.alloc[m.code][site]} pal.`), list:ms.map(m=>({code:m.code, desig:desig(m.code)||"", pal:x.alloc[m.code][site]}))}; }).filter(d=>d.items.length);
     if(x.site===TRI_BOTH){ const ms=x.mats.map(m=>({m, n:m.code?Math.max(0,m.pal-Object.keys(SITES).reduce((a,s)=>a+(x.alloc?.[m.code]?.[s]||0),0)):m.pal})).filter(o=>o.n);
-      if(ms.length) r.detail.push({site:"", miss:true, items:ms.map(({m,n})=>`${m.code||m.mat}${m.code&&desig(m.code)?" "+desig(m.code):""} : ${n} pal.`), list:ms.map(({m,n})=>({code:m.code||m.mat, desig:m.code?desig(m.code)||"":"", pal:n}))}); }
+      if(ms.length) r.detail.push({site:"", miss:true, items:ms.map(({m,n})=>`${m.code||m.mat} : ${n} pal.`), list:ms.map(({m,n})=>({code:m.code||m.mat, desig:m.code?desig(m.code)||"":"", pal:n}))}); }
     return r; })})).filter(p=>p.rows.length); }
 /* Texte HTML du détail d'un chargement partagé ; le site de la page est mis en avant */
 const triDetailHtml = (r,site) => (r.detail||[]).map(d=>d.miss?`<div style="margin:1px 0;color:#b00;font-weight:700">⚠ Manque (stock insuffisant) : ${d.items.map(esc).join(" · ")}</div>`:`<div style="margin:1px 0;${d.site===site?"font-weight:700":"color:#555"}">${d.site===site?"▶ ":""}À charger à ${esc(d.site)} : ${d.items.map(esc).join(" · ")}</div>`).join("");
@@ -1291,8 +1299,8 @@ function triMailTables(pages){ const td="border:1px solid #c9d3df;padding:6px 9p
   const th=`${td};border-color:#163a66;background:#163a66;color:#fff;font-weight:700`;
   return `<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:#222">
 <tr><th style="${th}">Shipment</th><th style="${th}">Transporteur</th><th style="${th}">Destinataire</th>${det?`<th style="${th}">Produits par site</th>`:""}</tr>
-${groups.map(g=>`<tr><td colspan="${cols}" style="${td};background:#dde8f6;color:#163a66;font-weight:700;font-size:14px">${esc(g.title)} (${g.rows.length})</td></tr>
-${g.rows.map((r,i)=>`<tr style="background:${i%2?"#f3f6fa":"#fff"}"><td style="${td};white-space:nowrap">${(([n,s])=>`<span style="font-weight:900;font-size:18px;color:#000">${esc(n)}</span>${s?`<br><span style="font-weight:700;font-size:12px;color:#163a66">${esc(s)}</span>`:""}`)(String(r[0]).split(/ (?=\()/))}</td><td style="${td}">${esc(r[1])}</td><td style="${td}">${esc(r[2])}</td>${det?`<td style="${td};font-size:12px">${dHtml(r,g.site)}</td>`:""}</tr>`).join("\n")}`).join("\n")}
+${groups.map(g=>`<tr><td colspan="${cols}" style="${td};background:#dde8f6;color:#c00000;font-weight:900;font-size:20px;padding-top:10px;padding-bottom:10px">${esc(g.title)} (${g.rows.length})</td></tr>
+${g.rows.map((r,i)=>`<tr style="background:${i%2?"#f3f6fa":"#fff"}"><td style="${td};white-space:nowrap">${(([n,s])=>`<span style="font-weight:900;font-size:18px;color:#000">${esc(n)}</span>${s?`<br><span style="font-weight:900;font-size:12px;color:#d00000;background:#ffff00;padding:1px 4px">${esc(s)}</span>`:""}`)(String(r[0]).split(/ (?=\()/))}</td><td style="${td}">${esc(r[1])}</td><td style="${td}">${esc(r[2])}</td>${det?`<td style="${td};font-size:12px">${dHtml(r,g.site)}</td>`:""}</tr>`).join("\n")}`).join("\n")}
 </table>`; }
 /* Version texte (pour les messageries qui n'affichent pas le HTML), même ordre */
 function triMailPlain(pages){ return triMailGroups(pages).map(g=>{ const t=`${g.title.toUpperCase()} (${g.rows.length})`;
@@ -1332,31 +1340,50 @@ async function triListGo(how){ const v=(document.querySelector('input[name="tl_s
 async function triListPdf(pages){ const now=new Date().toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"}), head=["Shipment","Transporteur","Destinataire"];
     try{ if(!window.jspdf){ await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"); await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"); } }
     catch(e){ toast("Impossible de préparer le PDF (connexion internet requise).",true); return null; }
+    /* Même tableau que l'e-mail : groupes (Fab1 Fabry, Fab1 autres, Fab2 Fabry), shipment en gros,
+       « (Fab1 + Fab2) » en rouge sur jaune, produits par site alignés en colonnes */
     const doc=new window.jspdf.jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
-    pages.forEach((p,i)=>{ if(i) doc.addPage();
-      doc.setFont("helvetica","bold"); doc.setFontSize(18); doc.text(`Chargements ${p.site}`,14,16);
-      doc.setFont("helvetica","normal"); doc.setFontSize(10); doc.text(triListSub(p),14,22); doc.text(`Imprimé le ${now}`,196,22,{align:"right"});
-      const body=[]; p.rows.forEach(r=>{ body.push([r[0],r[1],r[2]]);
-        if(r.detail&&r.detail.length) body.push([{content:r.detail.map(d=>d.miss?`! Manque (stock insuffisant) : ${d.items.join(" ; ")}`:`${d.site===p.site?"> ":""}À charger à ${d.site} : ${d.items.join(" ; ")}`).join("\n"), colSpan:3, styles:{fontSize:9, fillColor:[240,248,242], cellPadding:{top:1.5,bottom:1.5,left:6,right:2}}}]); });
-      doc.autoTable({startY:26, head:[head], body, theme:"grid", styles:{fontSize:10.5,cellPadding:2.2,lineColor:[0,0,0],lineWidth:.2,textColor:[0,0,0]},
-        headStyles:{fillColor:[230,230,230],textColor:[0,0,0],fontStyle:"bold"}, columnStyles:{0:{fontStyle:"bold",fontSize:14,cellWidth:62},1:{fontSize:9},2:{fontSize:9}}, margin:{left:14,right:14}}); });
+    const groups=triMailGroups(pages), det=groups.some(g=>g.rows.some(r=>(r.detail||[]).length)), cols=det?4:3;
+    const H=det?[...head,"Produits par site"]:head, PL=9, LH=PL*0.3528*1.3;   // produits : taille et hauteur de ligne (mm)
+    doc.setFont("helvetica","bold"); doc.setFontSize(16); doc.text(`Liste des chargements ${pages.map(p=>p.site).join(" + ")}`,14,15);
+    doc.setFont("helvetica","normal"); doc.setFontSize(9.5);
+    doc.text(`${triLast.day?triLast.day+" · ":""}${groups.reduce((a,g)=>a+g.rows.length,0)} chargement(s)`,14,21); doc.text(`Imprimé le ${now}`,196,21,{align:"right"});
+    const body=[];
+    groups.forEach(g=>{ body.push([{content:`${g.title} (${g.rows.length})`, colSpan:cols, styles:{fillColor:[221,232,246],textColor:[192,0,0],fontStyle:"bold",fontSize:15,cellPadding:{top:3,bottom:3,left:2.5,right:2.5}}}]);
+      g.rows.forEach((r,i)=>{ const [n,s]=String(r[0]).split(/ (?=\()/), L=[];
+        (r.detail||[]).forEach(d=>(d.list||d.items.map(t=>({code:t,pal:""}))).forEach((p,k)=>L.push({lab:k?"":d.miss?"! Manque":`${d.site===g.site?"> ":""}${d.site}`, code:p.code, pal:p.pal!==""?p.pal+" pal.":"", st:d.miss?"miss":d.site===g.site?"me":"other"})));
+        const fill=i%2?[243,246,250]:[255,255,255];
+        body.push([{content:s?n+"\n ":n, sh:{n,s}, styles:{fillColor:fill}}, {content:r[1],styles:{fillColor:fill}}, {content:r[2],styles:{fillColor:fill}},
+          ...(det?[{content:L.length?L.map(()=>" ").join("\n"):"", prod:L, styles:{fillColor:fill,fontSize:PL,minCellHeight:L.length*LH+4}}]:[])]); }); });
+    doc.autoTable({startY:25, head:[H], body, theme:"grid", margin:{left:14,right:14},
+      styles:{font:"helvetica",fontSize:9.5,cellPadding:2,lineColor:[201,211,223],lineWidth:.2,textColor:[34,34,34],valign:"top"},
+      headStyles:{fillColor:[22,58,102],textColor:[255,255,255],fontStyle:"bold",lineColor:[22,58,102]},
+      columnStyles:det?{0:{cellWidth:36,fontStyle:"bold",fontSize:14},1:{cellWidth:40},2:{cellWidth:44},3:{cellWidth:62}}:{0:{cellWidth:40,fontStyle:"bold",fontSize:14}},
+      willDrawCell:d=>{ if(d.section==="body"&&(d.cell.raw?.sh?.s||d.cell.raw?.prod)) d.cell.text=[]; },
+      didDrawCell:d=>{ if(d.section!=="body") return; const c=d.cell, raw=c.raw||{}, x0=c.x+2, y0=c.y+2;
+        if(raw.sh&&raw.sh.s){ doc.setTextColor(0,0,0); doc.setFont("helvetica","bold"); doc.setFontSize(14); doc.text(raw.sh.n,x0,y0,{baseline:"top"});
+          doc.setFontSize(8.5); const w=doc.getTextWidth(raw.sh.s)+2, yy=y0+6.6; doc.setFillColor(255,255,0); doc.rect(x0-0.5,yy-0.6,w,4.2,"F");
+          doc.setTextColor(208,0,0); doc.text(raw.sh.s,x0+0.5,yy,{baseline:"top"}); }
+        if(raw.prod) raw.prod.forEach((p,k)=>{ const y=y0+k*LH; doc.setFontSize(PL);
+          if(p.st==="miss"){ doc.setTextColor(176,0,0); doc.setFont("helvetica","bold"); } else if(p.st==="me"){ doc.setTextColor(34,34,34); doc.setFont("helvetica","bold"); } else { doc.setTextColor(102,102,102); doc.setFont("helvetica","normal"); }
+          doc.text(p.lab,x0,y,{baseline:"top"}); doc.text(String(p.code),x0+17,y,{baseline:"top"}); doc.text(String(p.pal),c.x+c.width-2,y,{baseline:"top",align:"right"}); });
+        doc.setTextColor(0,0,0); doc.setFont("helvetica","normal"); } });
     const d=new Date(), name=`chargements-${pages.map(p=>p.site).join("-")}-${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}.pdf`;
     return {blob:doc.output("blob"), name}; }
 async function triListGo2(pages,how){ const now=new Date().toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"}), head=["Shipment","Transporteur","Destinataire"];
   if(how==="pdf"){ const p=await triListPdf(pages); if(p) return saveFile(p.blob, p.name, "PDF enregistré."); return; }
   if(how==="mail") return triListMail(pages);
-  printDoc(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Chargements ${esc(pages.map(p=>p.site).join(" + "))}</title><style>
+  /* Liste imprimée : même tableau que l'e-mail et le PDF */
+  const nb=triMailGroups(pages).reduce((a,g)=>a+g.rows.length,0);
+  return printDoc(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Chargements ${esc(pages.map(p=>p.site).join(" + "))}</title><style>
     @page{size:A4 portrait;margin:12mm 12mm 14mm}
-    body{font-family:Calibri,Arial,sans-serif;font-size:12pt;color:#000;margin:0}
-    .pb{break-before:page;page-break-before:always}
+    body{font-family:Arial,Helvetica,sans-serif;color:#000;margin:0}
     .hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #000;padding-bottom:4px;margin-bottom:8px}
-    .t{font-size:22pt;font-weight:700}.s{font-size:11pt;color:#333}.d{font-size:10pt}
-    table{width:100%;border-collapse:collapse}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}
-    th,td{border:1px solid #000;padding:5px 8px;text-align:left}th{background:#e6e6e6}td{font-size:10pt}td:first-child{font-weight:800;font-family:Consolas,monospace;font-size:15pt;white-space:nowrap;width:32mm}
-    tr.nb{break-after:avoid;page-break-after:avoid}tr.dt td{font-weight:400;font-family:Calibri,Arial,sans-serif;white-space:normal;width:auto;font-size:10.5pt;background:#f3f8f4;padding:3px 8px 4px 16px}
+    .t{font-size:20pt;font-weight:700}.d{font-size:10pt}
+    body>table{width:100%}tr{break-inside:avoid;page-break-inside:avoid}
     *{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>
-    ${pages.map((p,i)=>`<section${i?' class="pb"':""}><div class="hd"><div><div class="t">Chargements ${esc(p.site)}</div><div class="s">${esc(triListSub(p))}</div></div><div class="d">Imprimé le ${now}</div></div>
-      <table><thead><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${p.rows.map(r=>`<tr${r.detail&&r.detail.length?' class="nb"':""}><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>${r.detail&&r.detail.length?`<tr class="dt"><td colspan="3">${triDetailHtml(r,p.site)}</td></tr>`:""}`).join("")}</tbody></table></section>`).join("")}</body></html>`); }
+    <div class="hd"><div><div class="t">Liste des chargements ${esc(pages.map(p=>p.site).join(" + "))}</div><div class="d">${esc(triLast.day?triLast.day+" · ":"")}${nb} chargement(s)</div></div><div class="d">Imprimé le ${now}</div></div>
+    ${triMailTables(pages)}</body></html>`); }
 /* Enregistre un fichier sur le poste (téléchargement) */
 async function saveFile(blob,name,okMsg){
   let dl=null; try{ dl=window.claude&&claude.use?await claude.use("downloads"):null; }catch(e){}
