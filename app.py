@@ -14,8 +14,10 @@ from pathlib import Path
 import streamlit as st
 import streamlit.components.v1 as components
 
+import connexions
 import courriel
 import drive
+import historique
 import imprimante
 import lecteur
 import scanner
@@ -79,6 +81,15 @@ def mail_admin() -> str:
     return choisie or reglage("mail_admin") or MAIL_ADMIN
 
 
+def adresse_ip() -> str:
+    """Adresse IP du poste (derrière un proxy, la première de X-Forwarded-For)."""
+    try:
+        fwd = str(st.context.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+        return fwd or str(st.context.ip_address or "ce PC (localhost)")  # Streamlit ne donne pas l'IP d'un accès local
+    except Exception:
+        return ""
+
+
 def config_mail() -> dict:
     return {
         "utilisateur": reglage("smtp_utilisateur"),
@@ -114,7 +125,7 @@ etat_mail = {"configured": bool(_cm["utilisateur"] and _cm["mot_de_passe"]), "fr
 depot = components.declare_component("depot", path=str(BASE / "composant"))
 msg = depot(data=ss.donnees, rev=ss.rev, ack=ss.get("ack"), ocr=ss.get("ocr"), error=ss.get("erreur"), admin=ss.get("admin"), mail=etat_mail,
             scan={"available": scanner.DISPONIBLE, "res": ss.get("scan")},
-            imp={"available": imprimante.DISPONIBLE, "res": ss.get("imp")}, key="depot", default=None)
+            imp={"available": imprimante.DISPONIBLE, "res": ss.get("imp")}, journal=ss.get("journal"), histo=ss.get("histo"), key="depot", default=None)
 
 # --- Messages envoyés par la page ---------------------------------------------------
 if isinstance(msg, dict) and msg.get("id") and msg["id"] != ss.dernier:
@@ -137,6 +148,43 @@ if isinstance(msg, dict) and msg.get("id") and msg["id"] != ss.dernier:
             else:
                 ok = hmac.compare_digest(str(msg.get("pwd", "")).encode(), attendu.encode())
                 ss.admin = {"id": msg["id"], "ok": ok, "msg": "" if ok else "Mot de passe incorrect."}
+        elif genre == "connexion":
+            # Ouverture de l'application : notée une fois par session dans le journal des connexions
+            if not ss.get("connexion_notee"):
+                ss.connexion_notee = True
+                try:
+                    ua = str(st.context.headers.get("User-Agent") or "")
+                except Exception:
+                    ua = ""
+                connexions.noter({"nom": str(msg.get("name") or "").strip(), "ip": adresse_ip(), "nav": connexions.navigateur(ua),
+                                  "site": "en ligne" if drive.en_ligne() else "PC local"})
+        elif genre == "journal":
+            # Lecture du journal : réservée à « Gestion des données » (mot de passe déjà vérifié dans cette session)
+            if (ss.get("admin") or {}).get("ok"):
+                try:
+                    ss.journal = {"id": msg["id"], "ok": True, "entries": connexions.lire()[-1000:]}
+                except Exception as e:
+                    ss.journal = {"id": msg["id"], "ok": False, "msg": f"Lecture du journal impossible : {e}"}
+            else:
+                ss.journal = {"id": msg["id"], "ok": False, "msg": "Accès refusé : ouvrez d'abord la gestion des données."}
+        elif genre in ("histo_save", "histo_site", "histo_done", "histo_days", "histo_day"):
+            # Historique des chargements (Tri des chargements), gardé dans Google Drive pour tous les postes
+            try:
+                if genre == "histo_save":
+                    ss.histo = {"id": msg["id"], "ok": True, "saved": historique.enregistrer(msg.get("ships") or [])}
+                elif genre == "histo_site":
+                    historique.choisir_site(str(msg.get("no") or ""), str(msg.get("site") or ""), msg.get("alloc"), str(msg.get("op") or ""))
+                    ss.histo = {"id": msg["id"], "ok": True}
+                elif genre == "histo_done":
+                    s = historique.realise(str(msg.get("no") or ""), str(msg.get("site") or ""), msg.get("pal") or 0,
+                                           str(msg.get("op") or ""), str(msg.get("ref") or ""))
+                    ss.histo = {"id": msg["id"], "ok": True, "ship": s}
+                elif genre == "histo_days":
+                    ss.histo = {"id": msg["id"], "ok": True, "days": historique.jours()}
+                else:
+                    ss.histo = {"id": msg["id"], "ok": True, "day": str(msg.get("day") or ""), "ships": historique.jour(str(msg.get("day") or ""))}
+            except Exception as e:
+                ss.histo = {"id": msg["id"], "ok": False, "msg": f"Historique des chargements indisponible : {e}"}
         elif genre == "mail":
             try:
                 dest = courriel.envoyer(config_mail(), msg.get("to", ""), msg.get("subject", ""), msg.get("text", ""), msg.get("file") or {},
