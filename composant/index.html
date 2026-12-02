@@ -163,6 +163,7 @@ td.desig{max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellips
     <span>FabLog<br><span style="font-weight:400;font-size:12px;color:#9fb8cc">Gestion palettes</span></span>
   </div>
   <a href="#accueil" data-v="accueil">▦ Tableau de bord</a>
+  <a href="#chargements" data-v="chargements">📅 Liste des chargements</a>
   <a href="#stock" data-v="stock">☰ Stock palettes</a>
   <a href="#reception" data-v="reception">⤓ Réception</a>
   <a href="#sortie" data-v="sortie">⤒ Sortie (FEFO)</a>
@@ -349,7 +350,11 @@ function stPump(){ if(ST.cur||!ST.out.length||!ST.ready) return; ST.cur=ST.out.s
 function stStatus(){ const m=$("#mode"); if(!m) return; const busy=ST.queue.length||ST.inflight.length;
   m.innerHTML = `● Google Drive<br><span style='opacity:.75'>${busy?"enregistrement…":"enregistré ✓"}</span>`; }
 function stOnRender(a){
-  if(!ST.ready){ ST.ready=true; }
+  if(!ST.ready){ ST.ready=true; stPost({kind:"connexion", id:uid("CX"), name:opName||""}); }   // noté dans le journal des connexions
+  if(a.histo && ST.hWait && ST.hWait[a.histo.id]){ const r=ST.hWait[a.histo.id]; delete ST.hWait[a.histo.id]; r(a.histo); }
+  if(a.journal && ST.jWait===a.journal.id){ ST.jWait=null; const ad=admState(); ad.jBusy=false;
+    if(a.journal.ok){ ad.journal=a.journal.entries||[]; ad.jTs=Date.now(); } else { ad.journal=ad.journal||[]; toast(a.journal.msg||"Journal indisponible.",true); }
+    render(); }
   if(a.error && a.error.id!==ST.lastErr){ ST.lastErr=a.error.id; toast(a.error.msg,true); }
   if(ST.cur && a.ack===ST.cur.id){ if(ST.cur.kind==="ops") ST.inflight=[]; ST.cur=null; }
   if(a.admin && ST.adminWait===a.admin.id){ ST.adminWait=null; ui.adm.busy=false;
@@ -537,8 +542,8 @@ async function setLineField(id,p){ const x=S.stock[id]; if(!x) return;
 async function logMove(m){ await backend.put("movements",uid("MV"),{...m,ts:Date.now(),op:opName||""}); }
 
 /* ============ ROUTAGE ============ */
-const TITLES = {accueil:"Tableau de bord",plan:"Plan du dépôt",stock:"Stock palettes",reception:"Réception de palettes",sortie:"Sortie de palettes (FEFO)",commande:"Préparation de commande",mouvements:"Historique des mouvements",parametres:"Produits & emplacements",mail:"Envoyer le stock par mail",donnees:"Gestion des données",inventaire:"Inventaire",tri:"Tri des chargements",rapport:"Reporter une info ou un bug",apropos:"À propos"};
-const APP_VERSION = "1.5", APP_MAJ = "30/11/2026";   // à changer à chaque nouvelle version
+const TITLES = {accueil:"Tableau de bord",chargements:"Liste des chargements",plan:"Plan du dépôt",stock:"Stock palettes",reception:"Réception de palettes",sortie:"Sortie de palettes (FEFO)",commande:"Préparation de commande",mouvements:"Historique des mouvements",parametres:"Produits & emplacements",mail:"Envoyer le stock par mail",donnees:"Gestion des données",inventaire:"Inventaire",tri:"Tri des chargements",rapport:"Reporter une info ou un bug",apropos:"À propos"};
+const APP_VERSION = "1.6", APP_MAJ = "02/12/2026";   // à changer à chaque nouvelle version
 { const v = document.getElementById("ver"); if (v) v.textContent = "FabLog v" + APP_VERSION; }
 function vAbout(){ return `<div class="card" style="max-width:620px"><h2>FabLog</h2>
   <div class="kv"><div>Application</div><div>Gestion du stock de palettes de boisson pour le compte de Spadel S.A.</div>
@@ -547,6 +552,14 @@ function vAbout(){ return `<div class="card" style="max-width:620px"><h2>FabLog<
   <h3 style="margin:18px 0 6px;font-size:14px">Historique des versions <span class="muted" style="font-weight:400;font-size:12px">(faites défiler pour voir les versions précédentes)</span></h3>
   <div class="about-log" style="max-height:calc(100vh - 330px);min-height:200px;overflow-y:auto;border:1px solid #dde3ea;border-radius:8px;padding:4px 14px 12px;background:#fafbfc">
   <h2 style="margin-top:10px">Version ${APP_VERSION} — Dernière mise à jour le ${APP_MAJ}</h2>
+  <ul style="margin:6px 0 0;padding-left:20px;line-height:1.7">
+    <li>Nouveau menu « 📅 Liste des chargements », entre Tableau de bord et Stock palettes : chaque import du PDF du tri des chargements y est gardé 12 mois, jour par jour, et partagé entre tous les postes.</li>
+    <li>Liste des chargements : un clic sur un shipment en montre le détail (produits, quantités, outbound, transporteur, destinataire, site de chargement, fichier d'origine).</li>
+    <li>Liste des chargements : bouton « 🚚 Lancer le chargement » qui ouvre la préparation de commande déjà remplie (produits, dépôts du site, infos d'impression) ; pour un chargement Fab1 + Fab2, une part par site.</li>
+    <li>Liste des chargements : une fois la sortie validée, le shipment est marqué « ✔ réalisé » (site, palettes, date, opérateur) ; s'il n'était pas attribué, il reçoit automatiquement le ou les sites où il a été chargé.</li>
+    <li>Gestion des données : nouveau « Journal des connexions » (date et heure, opérateur, adresse IP, navigateur de chaque ouverture de l'application).</li>
+  </ul>
+  <h2 style="margin-top:18px;font-size:15px">Version 1.5 — 30/11/2026</h2>
   <ul style="margin:6px 0 0;padding-left:20px;line-height:1.7">
     <li>Stock palettes : nouveau bouton « ＋ Nouveau produit » (à gauche de « Trier ») pour créer la ligne d'un produit pas encore en stock, avec emplacement, palettes, DLC et capacité max.</li>
     <li>Stock palettes : en augmentant la capacité max d'une ligne, la mention « complet » disparaît si la ligne n'est plus pleine.</li>
@@ -609,7 +622,7 @@ function doRender(){
   const sameView = doRender._v===ui.view; doRender._v=ui.view;
   const keepScroll = sameView ? [...$("#view").querySelectorAll(".scroll")].map(el=>[el.scrollTop,el.scrollLeft]) : [];
   const appEl = $(".app"), appTop = appEl ? appEl.scrollTop : 0;
-  $("#view").innerHTML = ({accueil:vDash,plan:vPlan,stock:vStock,reception:vRecep,sortie:vSortie,commande:vCmd,mouvements:vMoves,parametres:vParams,mail:vMail,donnees:vData,inventaire:vInv,tri:vTri,rapport:vRep,apropos:vAbout})[ui.view]();
+  $("#view").innerHTML = ({accueil:vDash,chargements:vCharg,plan:vPlan,stock:vStock,reception:vRecep,sortie:vSortie,commande:vCmd,mouvements:vMoves,parametres:vParams,mail:vMail,donnees:vData,inventaire:vInv,tri:vTri,rapport:vRep,apropos:vAbout})[ui.view]();
   fitHeights();
   if (sameView){ $("#view").querySelectorAll(".scroll").forEach((el,i)=>{ const s=keepScroll[i]; if(s){ el.scrollTop=s[0]; el.scrollLeft=s[1]; } }); if(appEl) appEl.scrollTop=appTop; }
   if (keepId){ const el=document.getElementById(keepId); if(el){ el.focus(); try{ if(selStart!=null) el.setSelectionRange(selStart,selStart);}catch(e){} } }
@@ -1057,7 +1070,8 @@ async function doCmd(){ const c=cmdState(), ps=cmdPicks(); if(!ps.length) return
   const short=Object.keys(need).filter(k=>(taken[k]||0)<need[k]);
   modal("Valider la sortie",`<p>Sortir <b>${ps.reduce((a,x)=>a+x.k,0)}</b> palette(s) du stock pour « ${esc(ref)} » ?</p>${short.length?`<div class="banner" style="margin:0">Commande incomplète pour : ${short.map(k=>`${esc(k)} (${taken[k]||0}/${need[k]})`).join(", ")}</div>`:""}`,
   [["Annuler"],["Valider","pri",async()=>{ if(!(await confirmFefo(ps.map(x=>({id:x.id,k:x.k}))))) return false; let n=0; for(const x of ps){ const cur=S.stock[x.id]; if(!cur) continue; const k=Math.min(x.k,qty(cur)); if(!k) continue; await removeQty(cur,k,"SORTIE",ref); n+=k; }
-    toast(`${n} palette(s) sortie(s) du stock.`); ui.cmd=null; render(); }, !canWrite]]);
+    toast(`${n} palette(s) sortie(s) du stock.`); const sh=c.ship; ui.cmd=null; render();
+    if(sh && n) histoDone(sh.no, sh.site, n, ref); }, !canWrite]]);
 }
 async function importCmd(input){
   const f=input.files&&input.files[0]; input.value=""; if(!f) return;
@@ -1091,7 +1105,7 @@ Réponds uniquement en JSON :
   const arr=Array.isArray(data)?data:(data&&Array.isArray(data.lignes)?data.lignes:[]);
   const ls=arr.filter(r=>r&&typeof r==="object").map(r=>({code:String(r.code??"").trim().toUpperCase(), n:String(parseInt(r.palettes)||"")}));
   if(!ls.length) return toast("Aucune ligne de commande n'a été trouvée.",true);
-  const c=cmdState(); c.file=f.name; c.ref=(data&&data.reference)?String(data.reference):c.ref; c.lines=ls; c.doubt=arr.map(r=>!!(r&&r.doute)); c.take=null;
+  const c=cmdState(); c.file=f.name; c.ref=(data&&data.reference)?String(data.reference):c.ref; c.lines=ls; c.doubt=arr.map(r=>!!(r&&r.doute)); c.take=null; c.ship=null;
   /* Informations de livraison lues sur le document : préremplissent l'impression directe */
   const s=k=>String((data&&data[k])??"").trim(); c.print={liv:s("livraison"),voy:s("voyage"),cli:s("client"),tra:s("transporteur")};
   const found=[["liv","N° de livraison"],["voy","N° de voyage"],["cli","client"],["tra","transporteur"]].filter(([k])=>c.print[k]).map(([,t])=>t);
@@ -1103,7 +1117,7 @@ Réponds uniquement en JSON :
    entièrement sur un seul site (Fab1 = dépôts C, D, E ; Fab2 = F, G, H), et lequel ?
    Stock pris en compte : palettes non bloquées et non périmées. Chaque shipment est évalué seul. */
 const triState = () => { if(!ui.tri){ ui.tri={file:"",ts:0,rows:[],only:""}; try{ const d=JSON.parse(localStorage.getItem("depot_tri")||"null"); if(d&&Array.isArray(d.rows)) Object.assign(ui.tri,d); }catch(e){} } return ui.tri; };
-function triSave(){ const t=triState(); try{ localStorage.setItem("depot_tri",JSON.stringify({file:t.file,ts:t.ts,rows:t.rows,assign:t.assign||{},manual:t.manual||{}})); }catch(e){} }
+function triSave(){ const t=triState(); try{ localStorage.setItem("depot_tri",JSON.stringify({file:t.file,ts:t.ts,histoTs:t.histoTs||0,rows:t.rows,assign:t.assign||{},manual:t.manual||{}})); }catch(e){} }
 const normMat = c => String(c||"").trim().toUpperCase().replace(/\s+/g,"").replace(/^0+(?=\d)/,"");
 /* Code produit du dépôt correspondant au « Material » lu (zéros de tête ignorés) */
 function triProduct(mat){ const n=normMat(mat); if(!n) return null; if(S.products[safeId(n)]) return S.products[safeId(n)].code;
@@ -1161,7 +1175,8 @@ const triNo = no => String(no||"").replace(/^000/,"");
 function triTime(v){ const m=String(v||"").match(/(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})(?:\D+(\d{1,2})[:h](\d{2}))?/); if(!m) return null;
   const y=+m[3]<100?2000+ +m[3]:+m[3]; return new Date(y,+m[2]-1,+m[1],+(m[4]||0),+(m[5]||0)).getTime(); }
 const triAgentKey = a => String(a||"").trim() || "(sans transporteur)";
-function vTri(){ const t=triState(), every=t.rows.length?triShipments():[];
+function vTri(){
+  const t=triState(), every=t.rows.length?triShipments():[];
   t.agents ||= new Set();
   /* Jours de chargement présents dans le PDF ; t.day = "" (tous), "AAAA-MM-JJ" ou "none" (sans date) */
   const dayOf=s=>{ if(s.time==null) return "none"; const d=new Date(s.time); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
@@ -1188,6 +1203,7 @@ function vTri(){ const t=triState(), every=t.rows.length?triShipments():[];
   return `<div class="card"><div class="row" style="align-items:center;gap:10px;flex-wrap:wrap">
       <button class="pri needs-claude" onclick="claudeThen('#trifile','Le tri des chargements')">📄 Importer le PDF des chargements</button>
       <input type="file" id="trifile" accept=".pdf,image/jpeg,image/png" style="display:none" onchange="importTri(this)">
+      <button onclick="location.hash='chargements'" title="Shipments des imports, jour par jour, avec leur détail">📅 Liste des chargements</button>
       <span style="font-size:13px;color:#163a66;font-style:italic">Fichier envoyé par Laurent Fanielle tous les jours à 17h00</span>
       ${t.rows.length?`<span class="muted">Fichier : <b>${esc(t.file)}</b> · importé le ${new Date(t.ts).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})} · ${t.rows.length} ligne(s)</span><span style="flex:1"></span><button onclick="triClear()">Effacer</button>`:""}</div>
     </div>
@@ -1237,8 +1253,8 @@ function triAllocCell(sh,m){ const a=sh.alloc[m.code], SK=Object.keys(SITES), no
 /* Saisie d'une quantité pour un site : l'autre site reçoit automatiquement le reste */
 function triSetAlloc(no,code,site,v,pal){ const t=triState(), SK=Object.keys(SITES); const k=Math.max(0,Math.min(pal,parseInt(v)||0));
   t.manual ||= {}; const m=((t.manual[no] ||= {})[code] = {}); m[site]=k; const others=SK.filter(s=>s!==site); others.forEach((s,i)=>m[s]=i===0?pal-k:0);
-  triSave(); render(); }
-function triManualReset(no){ const t=triState(); if(t.manual) delete t.manual[no]; triSave(); render(); }
+  triSave(); render(); histoSite(no); }
+function triManualReset(no){ const t=triState(); if(t.manual) delete t.manual[no]; triSave(); render(); histoSite(no); }
 /* Menu déroulant des transporteurs : recherche + cases à cocher ; aucun coché = tous */
 function triAgentPicker(agList,agCount){ const t=triState(), q=(t.agQ||"").trim().toLowerCase(), hits=q?agList.filter(a=>a.toLowerCase().includes(q)):agList;
   const lbl=!t.agents.size?"Tous les transporteurs":t.agents.size===1?[...t.agents][0]:`${t.agents.size} transporteurs sélectionnés`;
@@ -1393,7 +1409,7 @@ async function saveFile(blob,name,okMsg){
 /* Site d'exécution d'un chargement ("" = non attribué), mémorisé avec la liste importée */
 function triAssign(no,s){ const t=triState(); t.assign ||= {}; if(s && t.assign[no]!==s) t.assign[no]=s; else delete t.assign[no];
   if(t.assign[no]!==TRI_BOTH && t.manual) delete t.manual[no];   // la répartition à la main ne vaut que pour un chargement partagé
-  triSave(); render(); }
+  triSave(); render(); histoSite(no); }
 function triAgent(a,on){ const t=triState(); t.agents ||= new Set(); on?t.agents.add(a):t.agents.delete(a); triRerender(false); }
 document.addEventListener("mousedown",e=>{ if(ui.tri&&ui.tri.agOpen&&ui.view==="tri"&&!e.target.closest("#triagwrap")) triDD(false); });
 document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&ui.tri&&ui.tri.agOpen&&ui.view==="tri"&&!document.querySelector(".ov")) triDD(false); });
@@ -1444,7 +1460,100 @@ ${text}`:""}`;
     .map(r=>({date:String(r.date??"").trim(),shipment:String(r.shipment??"").trim(),outbound:String(r.outbound??"").trim(),agent:String(r.agent??"").trim(),shipto:String(r.shipto??"").trim(),material:String(r.material??"").trim(),qty:parseFloat(String(r.qty??"").replace(/\s/g,"").replace(",","."))||0,unit:String(r.unit??"").trim()}));
   if(!rows.length) return toast("Aucune ligne de chargement n'a été trouvée dans ce document.",true);
   const t=triState(); t.rows=rows; t.file=f.name; t.ts=Date.now(); t.only=""; triSave();
-  location.hash="tri"; render(); toast(`${rows.length} ligne(s) lue(s), ${new Set(rows.map(r=>r.shipment)).size} shipment(s).`); }
+  location.hash="tri"; render(); toast(`${rows.length} ligne(s) lue(s), ${new Set(rows.map(r=>r.shipment)).size} shipment(s).`);
+  /* Copie dans l'historique des chargements (Google Drive, commun à tous les postes) */
+  histoCall("histo_save",{ships:triShipments().map(histoRec)}).then(r=>{ if(r.ok){ t.histoTs=t.ts; triSave(); if(ui.histo&&ui.histo.started) histoLoadDays(); toast(`Liste des chargements : ${r.saved} shipment(s) enregistré(s).`); } else toast(r.msg,true); }); }
+
+/* ============ HISTORIQUE DES CHARGEMENTS ============
+   Chaque import du PDF est gardé par jour de chargement prévu (12 mois), avec le détail de chaque shipment
+   et le site choisi (« Charger en : »). Les données sont lues à la demande auprès du serveur. */
+const triDayOf = s => { if(s.time==null) return "none"; const d=new Date(s.time); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
+const histoDayTxt = k => k==="none"?"Sans date":new Date(k+"T12:00:00").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+function histoRec(sh){ const t=triState(), SK=Object.keys(SITES);
+  return {no:sh.no, day:triDayOf(sh), time:sh.time, date:[...sh.date], outb:[...sh.outb], agent:[...sh.agent], shipto:[...sh.shipto],
+    mats:sh.mats.map(m=>({code:m.code||"", mat:m.mat, qty:m.qty||0, units:[...m.units].join("/"), pal:m.pal})), total:sh.total,
+    file:t.file, imp:t.ts, op:opName||"", site:sh.site||"",
+    alloc:sh.site===TRI_BOTH&&sh.alloc?Object.fromEntries(Object.entries(sh.alloc).map(([c,a])=>[c,Object.fromEntries(SK.map(s=>[s,a[s]||0]))])):null}; }
+/* Appel au serveur ; la réponse revient dans « histo » au prochain affichage */
+function histoCall(kind,payload){ return new Promise(res=>{ if(!ST.ready) return res({ok:false,msg:"Serveur non connecté : rechargez la page."});
+  const id=uid("HS"); (ST.hWait ||= {})[id]=res; stPost({kind,id,...payload});
+  setTimeout(()=>{ if(ST.hWait[id]){ delete ST.hWait[id]; res({ok:false,msg:"Pas de réponse du serveur pour l'historique des chargements."}); } },60000); }); }
+/* Site choisi pour un shipment : reporté dans l'historique (avec la répartition s'il est partagé) */
+function histoSite(no){ const sh=triShipments().find(s=>s.no===no); if(!sh) return; const r=histoRec(sh);
+  histoCall("histo_site",{no, site:r.site, alloc:r.alloc, op:opName||""}).then(x=>{ if(!x.ok) toast(x.msg,true); else if(ui.histo){ ui.histo.days=null; ui.histo.ships=null; } }); }
+/* Chargement lancé depuis la liste et sortie confirmée : noté comme réalisé sur ce site.
+   Un shipment non attribué reçoit automatiquement ce site (les deux sites si ses deux parts ont été chargées). */
+function histoDone(no,site,pal,ref){
+  histoCall("histo_done",{no, site, pal, ref, op:opName||""}).then(r=>{
+    if(!r.ok) return toast(r.msg,true); const s=r.ship; if(!s) return;
+    const h=histoState(); if(h.ships){ const i=h.ships.findIndex(x=>x.no===no); if(i>=0) h.ships[i]=s; } h.days=null; if(h.started) histoLoadDays();
+    /* Même attribution dans le tri des chargements de ce poste, s'il contient ce shipment sans site */
+    const t=triState(); if(t.rows.some(r=>String(r.shipment||"").trim()===no) && !(t.assign||{})[no] && s.site){ (t.assign ||= {})[no]=s.site; triSave(); }
+    toast(`Shipment ${triNo(no)} : chargement réalisé en ${site}${s.auto?` · attribué à ${s.site===TRI_BOTH?Object.keys(SITES).join(" + "):s.site}`:""}.`); render(); }); }
+const histoState = () => ui.histo ||= {days:null, day:"", ships:null, busy:false, q:""};
+/* Écran « Liste des chargements » (menu de gauche) : lit l'historique à la première ouverture */
+function vCharg(){ const h=histoState(); if(!h.started){ h.started=true; setTimeout(histoEnter,0); } return vHisto(); }
+function histoEnter(){ const h=histoState(), t=triState();
+  /* Liste importée sur ce poste mais pas encore dans l'historique : enregistrée d'abord */
+  if(t.rows.length && t.histoTs!==t.ts){ h.busy=true; render();
+    return histoCall("histo_save",{ships:triShipments().map(histoRec)}).then(r=>{ if(r.ok){ t.histoTs=t.ts; triSave(); } histoLoadDays(); }); }
+  histoLoadDays(); }
+function histoLoadDays(){ const h=histoState(); h.busy=true; render();
+  histoCall("histo_days",{}).then(r=>{ h.busy=false; if(!r.ok){ toast(r.msg,true); h.days=h.days||[]; } else { h.days=r.days||[]; if(!h.day && h.days.length) h.day=(h.days.find(d=>d.day!=="none")||h.days[0]).day; if(h.day) return histoLoadDay(h.day); } render(); }); }
+function histoLoadDay(day){ const h=histoState(); h.day=day; h.ships=null; h.busy=true; render();
+  histoCall("histo_day",{day}).then(r=>{ if(h.day!==day) return; h.busy=false; h.ships=r.ok?(r.ships||[]):[]; if(!r.ok) toast(r.msg,true); render(); }); }
+function vHisto(){ const h=histoState(), fx=a=>(a||[]).join(", ")||"—", q=h.q.trim().toLowerCase();
+  const siteTag=s=>!s?'<span class="muted">non attribué</span>':`<span class="tag t-ok" style="font-weight:700">${esc(s===TRI_BOTH?Object.keys(SITES).join(" + "):s)}</span>`;
+  const ships=(h.ships||[]).filter(s=>!q||[triNo(s.no),s.no,...(s.agent||[]),...(s.shipto||[]),...(s.outb||[]),...(s.mats||[]).map(m=>m.code||m.mat)].join(" ").toLowerCase().includes(q));
+  return `<div class="card"><div class="row" style="align-items:center;gap:10px;flex-wrap:wrap">
+      <h2 style="margin:0;flex:1">📅 Liste des chargements</h2>
+      <span class="muted" style="font-size:12.5px">Enregistrée à chaque import du PDF dans « Tri des chargements » · gardée 12 mois · commune à tous les postes</span>
+      <button onclick="histoLoadDays()" ${h.busy?"disabled":""}>↻ Actualiser</button></div></div>
+  <div class="row" style="align-items:flex-start;gap:14px;flex-wrap:wrap">
+    <div class="card" style="flex:0 0 300px;max-width:100%"><h2>Jours <span class="muted" style="font-weight:400">(${h.days?h.days.length:"…"})</span></h2>
+      ${!h.days?`<div class="empty">Chargement…</div>`:!h.days.length?`<div class="empty">Aucun chargement enregistré. La liste se remplit à chaque import du PDF dans « Tri des chargements ».</div>`:
+      `<div class="scroll fill-h" style="display:flex;flex-direction:column;gap:6px">${h.days.map(d=>`<button onclick="histoLoadDay('${esc(d.day)}')" style="text-align:left;padding:8px 10px;border:2px solid ${h.day===d.day?"#2f7bd8":"#e1e7ee"};background:${h.day===d.day?"#e3efff":"#fff"};border-radius:8px">
+        <b style="text-transform:capitalize">${esc(histoDayTxt(d.day))}</b><br><span class="muted" style="font-size:12px">${d.n} shipment(s) · ${d.pal} pal. · ${Object.entries(d.sites).map(([s,n])=>`${esc(s===TRI_BOTH?"Fab1 + Fab2":s)} : ${n}`).join(" · ")}</span></button>`).join("")}</div>`}</div>
+    <div class="card" style="flex:1;min-width:320px"><div class="row" style="align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+        <h2 style="margin:0;flex:1;text-transform:capitalize">${h.day?esc(histoDayTxt(h.day)):"Shipments"}${h.ships?` <span class="muted" style="font-weight:400;text-transform:none">(${ships.length})</span>`:""}</h2>
+        <div class="f" style="width:240px;margin:0"><label>Rechercher</label><input id="hs_q" value="${esc(h.q)}" placeholder="Shipment, transporteur, produit…" oninput="histoState().q=this.value;render();const i=$('#hs_q');i&&(i.focus(),i.setSelectionRange(i.value.length,i.value.length))"></div></div>
+      ${!h.day?`<div class="empty">Choisissez un jour.</div>`:!h.ships?`<div class="empty">Chargement…</div>`:!ships.length?`<div class="empty">Aucun shipment${q?" ne correspond à la recherche":""}.</div>`:
+      `<div class="scroll fill-h"><table class="compact"><tr><th>Heure</th><th>Shipment</th><th>Transporteur</th><th>Destinataire</th><th class="num">Palettes</th><th>Chargé en</th></tr>
+        ${ships.map(s=>`<tr class="click" onclick="histoDetail('${esc(s.no)}')" title="Voir le détail"><td class="mono">${s.time!=null?new Date(s.time).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}):"—"}</td>
+          <td><b class="mono" style="font-size:14px">${esc(triNo(s.no))}</b></td><td style="font-size:12.5px">${esc(fx(s.agent))}</td><td style="font-size:12.5px">${esc(fx(s.shipto))}</td>
+          <td class="num"><b>${s.total}</b></td><td style="white-space:nowrap">${siteTag(s.site)}${(s.done||[]).length?` <span title="Chargement réalisé (sortie du stock confirmée) : ${esc([...new Set(s.done.map(d=>d.site))].join(", "))}" style="color:#2e9d5b;font-weight:800">✔ réalisé</span>`:""}</td></tr>`).join("")}</table></div>`}</div></div>`; }
+function histoDetail(no){ const h=histoState(), s=(h.ships||[]).find(x=>x.no===no); if(!s) return; const fx=a=>(a||[]).join(", ")||"—", SK=Object.keys(SITES);
+  const dt=s.time!=null?new Date(s.time).toLocaleString("fr-FR",{weekday:"long",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):fx(s.date);
+  const both=s.site===TRI_BOTH&&s.alloc;
+  modal(`Shipment ${esc(triNo(s.no))}`,`<div class="kv" style="font-size:13.5px;margin-bottom:12px">
+      <div>Chargement prévu</div><div><b>${esc(dt)}</b></div><div>Outbound</div><div class="mono">${esc(fx(s.outb))}</div>
+      <div>Transporteur</div><div>${esc(fx(s.agent))}</div><div>Destinataire</div><div>${esc(fx(s.shipto))}</div>
+      <div>Chargé en</div><div>${s.site?`<b>${esc(s.site===TRI_BOTH?SK.join(" + "):s.site)}</b>${s.siteTs?` <span class="muted" style="font-size:12px">(${s.auto?"attribué automatiquement":"choisi"} le ${new Date(s.siteTs).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})}${s.siteOp?" par "+esc(s.siteOp):""})</span>`:""}`:'<span class="muted">non attribué</span>'}</div>
+      <div>Réalisé</div><div>${(s.done||[]).length?s.done.map(d=>`<span style="color:#1d6b3a;font-weight:700">✔ ${esc(d.site)}</span> · ${d.pal} pal. · ${new Date(d.ts).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})}${d.op?" par "+esc(d.op):""}`).join("<br>"):'<span class="muted">pas encore (la sortie du stock n\'a pas été validée depuis cette liste)</span>'}</div>
+      <div>Palettes</div><div><b>${s.total}</b></div>
+      <div>Fichier</div><div style="font-size:12.5px">${esc(s.file||"—")}${s.imp?` · importé le ${new Date(s.imp).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"})}`:""}${s.op?" par "+esc(s.op):""}</div></div>
+    <div class="scroll"><table class="compact"><tr><th>Material</th><th class="num">Quantité</th><th class="num">Palettes</th>${both?SK.map(k=>`<th class="num">À charger ${k}</th>`).join(""):""}</tr>
+      ${(s.mats||[]).map(m=>`<tr><td class="mono">${esc(m.code||m.mat)}${m.code?"":` <span class="tag t-bad">pas en stock</span>`}</td><td class="num">${m.qty} ${esc(m.units||"")}</td><td class="num"><b>${m.pal}</b></td>${both?SK.map(k=>`<td class="num">${(s.alloc[m.code]||{})[k]??"—"}</td>`).join(""):""}</tr>`).join("")}</table></div>`,
+    [["Fermer"],...histoLaunchBtns(s)],{width:"min(760px, 96vw)"}); }
+/* Boutons « Lancer le chargement » : site choisi → ce site ; partagé → une part par site ; non attribué → au choix */
+function histoLaunchBtns(s){ const SK=Object.keys(SITES);
+  if(SITES[s.site]) return [[`🚚 Lancer le chargement en ${s.site}`,"pri",()=>{ histoLaunch(s.no,s.site); }]];
+  if(s.site===TRI_BOTH) return SK.map(k=>[`🚚 Lancer la part ${k}`,"pri",()=>{ histoLaunch(s.no,k); }]);
+  return SK.map(k=>[`🚚 Lancer en ${k}`,"pri",()=>{ histoLaunch(s.no,k); }]); }
+/* Ouvre la préparation de commande avec les produits du shipment, les dépôts du site et les infos de livraison */
+function histoLaunch(no,site){ const h=histoState(), s=(h.ships||[]).find(x=>x.no===no); if(!s) return;
+  const part=s.site===TRI_BOTH&&s.alloc;
+  const ls=(s.mats||[]).map(m=>({code:String(m.code||m.mat||"").trim().toUpperCase(), n:part?(m.code&&s.alloc[m.code]?s.alloc[m.code][site]||0:0):m.pal})).filter(l=>l.code&&+l.n>0);
+  if(!ls.length) return toast(`Rien à charger en ${site} pour ce shipment.`,true);
+  const go=()=>{ const as=(sitesOf(allAisles()).find(([n])=>n===site)||[,null])[1];
+    ui.cmd={file:`Shipment ${triNo(s.no)}${part?` · part ${site}`:""}`, ref:triNo(s.no), lines:ls.map(l=>({code:l.code,n:String(l.n)})), doubt:ls.map(l=>!S.products[safeId(l.code)]),
+      aisles:as?[...as]:null, allowExp:false, take:null, ship:{no:s.no, site},   // lien vers la liste des chargements
+      print:{liv:(s.outb||[]).join(", "), voy:triNo(s.no), cli:(s.shipto||[]).join(", "), tra:(s.agent||[]).join(", ")}};
+    document.querySelectorAll(".ov").forEach(o=>o.remove()); location.hash="commande"; render();
+    toast(`Chargement ${triNo(s.no)} lancé en ${site} : vérifiez la proposition puis validez la sortie.`); };
+  const c=cmdState(); if(c.lines.length){ modal("Commande en cours",`<p>Une commande est déjà en préparation${c.ref?` (« ${esc(c.ref)} »)`:""}. La remplacer par le shipment <b>${esc(triNo(s.no))}</b> ? <b>Le stock n'est pas modifié.</b></p>`,
+    [["Annuler"],["Remplacer","pri",()=>{ go(); }]]); return false; }
+  go(); }
 
 /* ============ MOUVEMENTS ============ */
 const MV = {ENTREE:["Entrée","t-in"],SORTIE:["Sortie","t-out"],TRANSFERT:["Transfert","t-mv"],REBUT:["Rebut","t-rb"],BLOCAGE:["Blocage","t-rb"],DEBLOCAGE:["Déblocage","t-in"],INVENTAIRE:["Inventaire","t-mv"]};
@@ -1558,8 +1667,10 @@ function vData(){ const a=admState();
   const head=`<div class="card"><div class="row" style="align-items:stretch;gap:10px;flex-wrap:wrap">
       ${tabBtn("prods","🗑 Gestion des produits en stock","Retirer tout le stock d'un ou plusieurs produits")}
       ${tabBtn("mail","✉ Adresse e-mail de l'administrateur","Destinataire des infos et bugs signalés")}
+      ${tabBtn("journal","📒 Journal des connexions","Qui a ouvert l'application, et quand")}
       <span style="flex:1"></span>
       <button style="align-self:center" onclick="admState().ok=false;admState().sel={};render()">🔒 Verrouiller</button></div></div>`;
+  if(tab==="journal") return head+vJournal(a);
   if(tab==="mail") return head+`<div class="card" style="max-width:760px;border-top:4px solid #2f7bd8"><h2>✉ Adresse e-mail de l'administrateur</h2>
     <p class="muted" style="margin-top:0">Les infos et bugs envoyés depuis « Reporter une info ou un bug à l'administrateur » arrivent à cette adresse. Le changement s'applique tout de suite pour tous les utilisateurs.</p>
     <div class="kv" style="margin-bottom:14px"><div>Adresse actuelle</div><div><b>${esc(S.settings.adminMail||ADMIN_MAIL_DEFAUT)}</b>${S.settings.adminMail?"":` <span class="muted">(adresse par défaut)</span>`}</div></div>
@@ -1586,6 +1697,29 @@ function vData(){ const a=admState();
       <button class="danger" onclick="admPurge()" ${selC.length&&canWrite?"":"disabled"}>🗑 Supprimer ${selN} palette(s)</button>
     </div></div>`;
 }
+/* Journal des connexions : chaque ouverture de l'application (date, opérateur connu sur le poste, IP, navigateur).
+   Lu à la demande auprès du serveur, qui ne le donne qu'après le mot de passe de gestion des données. */
+function admJournal(){ const a=admState(); if(a.jBusy) return; if(!ST.ready) return toast("Serveur non connecté : rechargez la page.",true);
+  a.jBusy=true; const id=uid("JR"); ST.jWait=id; stPost({kind:"journal", id}); render(); }
+function vJournal(a){
+  if(!a.journal && !a.jBusy) setTimeout(admJournal,0);
+  const L=(a.journal||[]).slice().sort((x,y)=>(y.ts||0)-(x.ts||0)), q=(a.jq||"").trim().toLowerCase();
+  const rows=L.filter(e=>!q||[e.nom,e.ip,e.nav,e.site,new Date(e.ts).toLocaleString("fr-FR")].join(" ").toLowerCase().includes(q));
+  const day=t=>new Date(t).toLocaleDateString("fr-FR",{weekday:"long",day:"2-digit",month:"2-digit",year:"numeric"});
+  const today=new Date().toDateString(), nToday=L.filter(e=>new Date(e.ts).toDateString()===today).length;
+  const names=new Set(L.filter(e=>Date.now()-e.ts<7*864e5).map(e=>e.nom||e.ip||"?")).size;
+  let last="";
+  return `<div class="card" style="border-top:4px solid #2f7bd8"><div class="row" style="align-items:flex-end;gap:10px;flex-wrap:wrap">
+      <h2 style="margin:0;flex:1">📒 Journal des connexions</h2>
+      <div class="f" style="width:260px;margin:0"><label>Rechercher</label><input id="adm_jq" value="${esc(a.jq||"")}" placeholder="Nom, IP, navigateur, date…" oninput="admState().jq=this.value;render();const i=$('#adm_jq');i&&(i.focus(),i.setSelectionRange(i.value.length,i.value.length))"></div>
+      <button onclick="admJournal()" ${a.jBusy?"disabled":""}>${a.jBusy?"Chargement…":"↻ Actualiser"}</button></div>
+    <p class="muted" style="font-size:12.5px;margin:8px 0 10px">Chaque ouverture (ou rechargement) de l'application est notée. Le nom est celui de l'opérateur enregistré sur le poste (champ « Opérateur ») ; s'il est vide, seuls l'adresse IP et le navigateur permettent de reconnaître le poste.
+      ${a.journal?` · <b>${nToday}</b> connexion(s) aujourd'hui · <b>${names}</b> utilisateur(s)/poste(s) sur 7 jours`:""}</p>
+    ${!a.journal?`<div class="empty">${a.jBusy?"Lecture du journal…":"Journal non chargé."}</div>`:!rows.length?`<div class="empty">${L.length?"Aucune connexion ne correspond à la recherche.":"Aucune connexion enregistrée pour le moment."}</div>`:
+    `<div class="scroll fill-h"><table class="compact"><tr><th>Heure</th><th>Opérateur</th><th>Adresse IP</th><th>Navigateur</th><th>Accès</th></tr>
+      ${rows.map(e=>{ const d=day(e.ts), h=d!==last?`<tr><td colspan="5" style="background:#eef3f9;font-weight:700;text-transform:capitalize">${esc(d)}</td></tr>`:""; last=d;
+        return h+`<tr><td class="mono">${new Date(e.ts).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit",second:"2-digit"})}</td><td>${e.nom?`<b>${esc(e.nom)}</b>`:'<span class="muted">non renseigné</span>'}</td><td class="mono">${esc(e.ip||"—")}</td><td>${esc(e.nav||"—")}</td><td>${esc(e.site||"")}</td></tr>`; }).join("")}</table></div>`}
+  </div>`; }
 function admPurge(){ const a=admState(); const codes=Object.keys(a.sel).filter(c=>a.sel[c]); if(!codes.length) return;
   const xs=lines().filter(x=>codes.includes(x.product)), n=sumQ(xs);
   modal("Confirmer la suppression",`<p>Retirer définitivement <b>${n} palette(s)</b> de <b>${codes.length}</b> produit(s) du stock ?</p><p class="muted mono" style="font-size:12.5px;max-height:120px;overflow:auto">${codes.map(esc).join(", ")}</p><p style="margin-bottom:0"><b>Cette action ne peut pas être annulée.</b></p>`,
