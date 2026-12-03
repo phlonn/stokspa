@@ -557,7 +557,8 @@ function vAbout(){ return `<div class="card" style="max-width:620px"><h2>FabLog<
     <li>Liste des chargements : un clic sur un shipment en montre le détail (produits, quantités, outbound, transporteur, destinataire, site de chargement, fichier d'origine).</li>
     <li>Liste des chargements : bouton « 🚚 Lancer le chargement » qui ouvre la préparation de commande déjà remplie (produits, dépôts du site, infos d'impression) ; pour un chargement Fab1 + Fab2, une part par site.</li>
     <li>Liste des chargements : une fois la sortie validée, le shipment est marqué « ✔ réalisé » (site, palettes, date, opérateur) ; s'il n'était pas attribué, il reçoit automatiquement le ou les sites où il a été chargé.</li>
-    <li>Gestion des données : nouveau « Journal des connexions » (date et heure, opérateur, adresse IP, navigateur de chaque ouverture de l'application).</li>
+    <li>Plan du dépôt : en cliquant sur un emplacement, bouton « ✎ Modifier l'emplacement » pour changer son code (ex. E502 → D303) ; les palettes, DLC, capacités de ligne et blocages le suivent. Si le code existe déjà, l'appli propose d'y déplacer les palettes (transferts notés dans les mouvements) puis de supprimer l'ancien emplacement.</li>
+    <li>Gestion des données : nouveau « Journal des connexions » (date et heure, session Windows, nom du poste, opérateur, adresse IP, navigateur de chaque ouverture de l'application).</li>
   </ul>
   <h2 style="margin-top:18px;font-size:15px">Version 1.5 — 30/11/2026</h2>
   <ul style="margin:6px 0 0;padding-left:20px;line-height:1.7">
@@ -742,9 +743,19 @@ function vStock(){
 /* Sélection de plusieurs lignes pour les marquer « complet » */
 function selLine(id,on){ on?ui.stockSel.add(id):ui.stockSel.delete(id); render(); }
 function selAll(on){ const ls=stockView(); ls.forEach(x=>on?ui.stockSel.add(x.id):ui.stockSel.delete(x.id)); render(); }
-async function selFull(v){ const ids=[...ui.stockSel].filter(id=>S.stock[id]); let n=0;
-  for(const id of ids){ if(isFull(S.stock[id])!==v){ await setFull(id,v); n++; } }
-  ui.stockSel.clear(); toast(v?`${n} ligne(s) marquée(s) complète(s).`:`« complet » retiré sur ${n} ligne(s).`); render(); }
+/* « complet » ne peut pas être retiré d'une ligne qui a atteint sa capacité max (elle est réellement pleine) ;
+   il peut l'être sur une ligne sans capacité max indiquée, ou qui n'est pas encore pleine. */
+const fullLocked = x => !!x && isFull(x) && lineMax(x)>0 && qty(x)>=lineMax(x);
+/* De même, une ligne qui a une capacité max non atteinte ne peut pas être marquée « complet » à la main */
+const fullDenied = x => !!x && !isFull(x) && lineMax(x)>0 && qty(x)<lineMax(x);
+async function selFull(v){ const ids=[...ui.stockSel].filter(id=>S.stock[id]); let n=0; const locked=[];
+  for(const id of ids){ const x=S.stock[id]; if(isFull(x)===v) continue;
+    if(v ? fullDenied(x) : fullLocked(x)){ locked.push(x); continue; }
+    await setFull(id,v); n++; }
+  ui.stockSel.clear(); render();
+  const what=v?`${n} ligne(s) marquée(s) complète(s).`:`« complet » retiré sur ${n} ligne(s).`;
+  if(locked.length) return toast(`${what} Impossible sur ${locked.length} ligne(s) ${v?"qui n'ont pas atteint":"qui ont atteint"} leur capacité max : ${locked.slice(0,5).map(x=>`${L(x.loc)} ${x.product}${rowOf(x)>1?" ligne "+rowOf(x):""} (${qty(x)}/${lineMax(x)})`).join(", ")}${locked.length>5?"…":""}.`,true);
+  toast(what); }
 /* Blocage / déblocage des lignes sélectionnées : chaque ligne cochée, et seulement elle. */
 function selPairs(){ return [...ui.stockSel].map(id=>S.stock[id]).filter(Boolean); }
 function selBlock(){ const ps=selPairs(), todo=ps.filter(x=>!blockOf(x)); if(!ps.length) return;
@@ -1704,21 +1715,21 @@ function admJournal(){ const a=admState(); if(a.jBusy) return; if(!ST.ready) ret
 function vJournal(a){
   if(!a.journal && !a.jBusy) setTimeout(admJournal,0);
   const L=(a.journal||[]).slice().sort((x,y)=>(y.ts||0)-(x.ts||0)), q=(a.jq||"").trim().toLowerCase();
-  const rows=L.filter(e=>!q||[e.nom,e.ip,e.nav,e.site,new Date(e.ts).toLocaleString("fr-FR")].join(" ").toLowerCase().includes(q));
+  const rows=L.filter(e=>!q||[e.win,e.poste,e.nom,e.ip,e.nav,e.site,new Date(e.ts).toLocaleString("fr-FR")].join(" ").toLowerCase().includes(q));
   const day=t=>new Date(t).toLocaleDateString("fr-FR",{weekday:"long",day:"2-digit",month:"2-digit",year:"numeric"});
   const today=new Date().toDateString(), nToday=L.filter(e=>new Date(e.ts).toDateString()===today).length;
-  const names=new Set(L.filter(e=>Date.now()-e.ts<7*864e5).map(e=>e.nom||e.ip||"?")).size;
+  const names=new Set(L.filter(e=>Date.now()-e.ts<7*864e5).map(e=>e.win||e.poste||e.nom||e.ip||"?")).size;
   let last="";
   return `<div class="card" style="border-top:4px solid #2f7bd8"><div class="row" style="align-items:flex-end;gap:10px;flex-wrap:wrap">
       <h2 style="margin:0;flex:1">📒 Journal des connexions</h2>
       <div class="f" style="width:260px;margin:0"><label>Rechercher</label><input id="adm_jq" value="${esc(a.jq||"")}" placeholder="Nom, IP, navigateur, date…" oninput="admState().jq=this.value;render();const i=$('#adm_jq');i&&(i.focus(),i.setSelectionRange(i.value.length,i.value.length))"></div>
       <button onclick="admJournal()" ${a.jBusy?"disabled":""}>${a.jBusy?"Chargement…":"↻ Actualiser"}</button></div>
-    <p class="muted" style="font-size:12.5px;margin:8px 0 10px">Chaque ouverture (ou rechargement) de l'application est notée. Le nom est celui de l'opérateur enregistré sur le poste (champ « Opérateur ») ; s'il est vide, seuls l'adresse IP et le navigateur permettent de reconnaître le poste.
+    <p class="muted" style="font-size:12.5px;margin:8px 0 10px">Chaque ouverture (ou rechargement) de l'application est notée. « Session Windows » : connue quand l'application est ouverte sur le PC qui la fait tourner ; depuis un autre PC du réseau, seul le nom du poste est connu. « Opérateur » : nom saisi sur le poste (champ « Opérateur »). La version en ligne ne connaît ni l'un ni l'autre.
       ${a.journal?` · <b>${nToday}</b> connexion(s) aujourd'hui · <b>${names}</b> utilisateur(s)/poste(s) sur 7 jours`:""}</p>
     ${!a.journal?`<div class="empty">${a.jBusy?"Lecture du journal…":"Journal non chargé."}</div>`:!rows.length?`<div class="empty">${L.length?"Aucune connexion ne correspond à la recherche.":"Aucune connexion enregistrée pour le moment."}</div>`:
-    `<div class="scroll fill-h"><table class="compact"><tr><th>Heure</th><th>Opérateur</th><th>Adresse IP</th><th>Navigateur</th><th>Accès</th></tr>
-      ${rows.map(e=>{ const d=day(e.ts), h=d!==last?`<tr><td colspan="5" style="background:#eef3f9;font-weight:700;text-transform:capitalize">${esc(d)}</td></tr>`:""; last=d;
-        return h+`<tr><td class="mono">${new Date(e.ts).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit",second:"2-digit"})}</td><td>${e.nom?`<b>${esc(e.nom)}</b>`:'<span class="muted">non renseigné</span>'}</td><td class="mono">${esc(e.ip||"—")}</td><td>${esc(e.nav||"—")}</td><td>${esc(e.site||"")}</td></tr>`; }).join("")}</table></div>`}
+    `<div class="scroll fill-h"><table class="compact"><tr><th>Heure</th><th>Session Windows</th><th>Poste</th><th>Opérateur</th><th>Adresse IP</th><th>Navigateur</th><th>Accès</th></tr>
+      ${rows.map(e=>{ const d=day(e.ts), h=d!==last?`<tr><td colspan="7" style="background:#eef3f9;font-weight:700;text-transform:capitalize">${esc(d)}</td></tr>`:""; last=d;
+        return h+`<tr><td class="mono">${new Date(e.ts).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit",second:"2-digit"})}</td><td>${e.win?`<b>${esc(e.win)}</b>`:'<span class="muted">—</span>'}</td><td class="mono">${esc(e.poste||"—")}</td><td>${e.nom?esc(e.nom):'<span class="muted">non renseigné</span>'}</td><td class="mono">${esc(e.ip||"—")}</td><td>${esc(e.nav||"—")}</td><td>${esc(e.site||"")}</td></tr>`; }).join("")}</table></div>`}
   </div>`; }
 function admPurge(){ const a=admState(); const codes=Object.keys(a.sel).filter(c=>a.sel[c]); if(!codes.length) return;
   const xs=lines().filter(x=>codes.includes(x.product)), n=sumQ(xs);
@@ -1822,9 +1833,59 @@ function locDetail(lid){ const l=S.locations[lid]; if(!l) return; const xs=(byLo
     <div>Contenu</div><div><b>${n}</b> palette(s)</div>
     </div>${recap}
     ${xs.length?`<p class="muted" style="font-size:12.5px">Cliquez sur une ligne pour transférer ou sortir des palettes de ce produit et de cette DLC.</p>`:""}`,
-  [["+ Ajouter un produit","pri",()=>{ setTimeout(()=>addNewToLoc(lid),10); }, !canWrite],...(n?[]:[["Supprimer l'emplacement","danger",()=>{ setTimeout(()=>delLoc(lid),10); }, !canWrite]]),["Fermer","pri"]]);
+  [["✎ Modifier l'emplacement","",()=>{ setTimeout(()=>locEdit(lid),10); }, !canWrite],["+ Ajouter un produit","pri",()=>{ setTimeout(()=>addNewToLoc(lid),10); }, !canWrite],...(n?[]:[["Supprimer l'emplacement","danger",()=>{ setTimeout(()=>delLoc(lid),10); }, !canWrite]]),["Fermer","pri"]]);
   document.querySelectorAll(".ov tr[data-line]").forEach(tr=>tr.onclick=()=>{ tr.closest(".ov").remove(); lineDetail(tr.dataset.line); });
 }
+/* Modifier un emplacement (depuis le plan du dépôt) : changer son code (dépôt + position, ex. D303).
+   Les palettes, leurs DLC, capacités de ligne et blocages suivent l'emplacement ; l'historique des mouvements est gardé. */
+function locEdit(lid){ const l=S.locations[lid]; if(!l) return; const xs=byLoc()[lid]||[], n=sumQ(xs), old=L(lid);
+  modal(`Modifier l'emplacement ${esc(L(lid))}`,`<div class="f"><label>Code de l'emplacement (dépôt + position, ex. D303)</label><input id="le_code" class="mono" value="${esc(L(lid))}" autocomplete="off" style="font-size:16px;font-weight:700"></div>
+    <p id="le_info" class="muted" style="font-size:12.5px;min-height:18px;margin:6px 0 0"></p>
+    <p class="muted" style="font-size:12.5px;margin-bottom:0">${n?`Les <b>${n}</b> palette(s) de cet emplacement le suivent, avec leurs DLC, capacités de ligne et blocages.`:"L'emplacement est vide."} Le stock n'est pas modifié ; l'historique des mouvements garde l'ancien code.</p>`,
+  [["Annuler"],["Enregistrer","pri",async()=>{
+    const v=($("#le_code").value||"").toUpperCase().replace(/\s+/g,""), p=parseLocCell(v);
+    if(!p){ toast("Code illisible (ex. D303).",true); return false; }
+    if(p.aisle===l.aisle && +p.pos===+l.pos) return;   // inchangé
+    if(!p.isNew){ setTimeout(()=>locMerge(lid,p.id),10); return; }   // code déjà pris : proposer d'y déplacer les palettes
+    const nid=p.id;
+    await backend.put("locations",nid,{...l,aisle:p.aisle,pos:p.pos,level:0,id:nid});
+    for(const x of (byLoc()[lid]||[]).slice()){ const id2=lineId(nid,x.product,x.dlc,rowOf(x)); const {id:_i,...rest}=x;
+      await backend.put("stock",id2,{...rest,loc:nid});
+      if(S.blocks[x.id]){ const {id:_b,...b}=S.blocks[x.id]; await backend.put("blocks",id2,{...b,loc:nid,line:id2}); await backend.del("blocks",x.id); }
+      await backend.del("stock",x.id); }
+    for(const [k,b] of Object.entries(S.blocks)) if(b.loc===lid){ const {id:_b,...r}=b; const k2=blkId(nid,b.product); await backend.put("blocks",k2,{...r,loc:nid}); await backend.del("blocks",k); }
+    await backend.del("locations",lid); if(ui.hl===lid) ui.hl=nid;
+    toast(`Emplacement ${old} renommé en ${L(nid)}${n?` (${n} palette(s) déplacée(s) avec lui)`:""}.`); render(); }]]);
+  const inp=$("#le_code"), info=$("#le_info");
+  inp.addEventListener("input",()=>{ const p=parseLocCell(inp.value); info.style.color="";
+    info.textContent=!inp.value.trim()?"":!p?"Code illisible (ex. D303).":(p.aisle===l.aisle&&+p.pos===+l.pos)?"Code actuel.":!p.isNew?`⚠ ${L(p.id)} existe déjà (${sumQ(byLoc()[p.id]||[])} pal.) : en enregistrant, l'appli proposera d'y déplacer les palettes.`:`Nouveau code : dépôt ${p.aisle}, position ${p.pos}.`;
+    if(p&&!p.isNew&&!(p.aisle===l.aisle&&+p.pos===+l.pos)) info.style.color="#b45309"; });
+  setTimeout(()=>{ inp.focus(); inp.select(); },30); }
+/* Le nouveau code d'un emplacement existe déjà : déplacer toutes ses palettes dans cet emplacement (transferts notés
+   dans les mouvements), puis supprimer l'ancien emplacement vidé. Même produit et même DLC → ajoutées à la ligne existante. */
+function locMerge(from,to){ const xs=(byLoc()[from]||[]).slice(), n=sumQ(xs), A=L(from), B=L(to), ys=byLoc()[to]||[];
+  if(!n){ modal("Emplacement déjà existant",`<p>L'emplacement <b class="mono">${esc(B)}</b> existe déjà et <b class="mono">${esc(A)}</b> est vide : il n'y a rien à déplacer.</p>`,
+      [["Annuler"],[`Supprimer ${A}`,"danger",async()=>{ if(used(byLoc(),from)){ toast("Des palettes viennent d'y être posées.",true); return false; } await backend.del("locations",from); if(ui.hl===from) ui.hl=to; toast(`Emplacement ${A} supprimé.`); }, !canWrite]]); return; }
+  const row=x=>`<tr><td class="mono">${esc(x.product)}</td><td>${fmtD(x.dlc)}</td><td class="num"><b>${qty(x)}</b></td></tr>`;
+  modal(`Déplacer les palettes vers ${esc(B)} ?`,`<p style="margin-top:0">L'emplacement <b class="mono">${esc(B)}</b> existe déjà. Voulez-vous y déplacer les <b>${n}</b> palette(s) de <b class="mono">${esc(A)}</b> ?</p>
+    <div class="row" style="gap:14px;align-items:flex-start;flex-wrap:wrap">
+      <div style="flex:1;min-width:220px"><b>${esc(A)}</b> <span class="muted">(à déplacer)</span><table class="compact"><tr><th>Produit</th><th>DLC</th><th class="num">Pal.</th></tr>${xs.map(row).join("")}</table></div>
+      <div style="flex:1;min-width:220px"><b>${esc(B)}</b> <span class="muted">(actuellement)</span>${ys.length?`<table class="compact"><tr><th>Produit</th><th>DLC</th><th class="num">Pal.</th></tr>${ys.map(row).join("")}</table>`:`<p class="muted">vide</p>`}</div></div>
+    <p class="muted" style="font-size:12.5px">Un produit de même DLC déjà présent dans ${esc(B)} est complété ; les autres forment de nouvelles lignes (capacité, blocage et info conservés). Chaque déplacement est noté comme transfert dans les mouvements.</p>
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="lm_del" checked> Supprimer l'emplacement ${esc(A)} une fois vidé</label>`,
+  [["Annuler"],[`Déplacer ${n} palette(s) vers ${B}`,"pri",async()=>{ const del=$("#lm_del")?.checked; let k=0;
+    for(const x0 of (byLoc()[from]||[]).slice()){ const x=S.stock[x0.id]; if(!x) continue; const q=qty(x); if(!q) continue;
+      const same=sameLines(to,x.product,x.dlc), y=same.find(z=>!isFull(z))||same[0];
+      let nid;
+      if(y){ nid=y.id; await addRaw(to,x.product,x.dlc,q,rowOf(y)); const ym=lineMax(y); if(ym && qty(S.stock[nid])>=ym) await setFull(nid,true); }
+      else { nid=lineId(to,x.product,x.dlc,1); await addRaw(to,x.product,x.dlc,q,1);
+        const p={}; if(lineMax(x)) p.max=lineMax(x); if(x.full) p.full=true; if(x.info) p.info=x.info; if(Object.keys(p).length) await setLineField(nid,p); }
+      const b=S.blocks[x.id]; if(b){ const {id:_b,...r}=b; if(!S.blocks[nid]) await backend.put("blocks",nid,{...r,loc:to,line:nid}); await backend.del("blocks",x.id); }
+      await addRaw(from,x.product,x.dlc,-q,rowOf(x));
+      await logMove({type:"TRANSFERT",product:x.product,dlc:dlcM(x.dlc),qty:q,from,to,ref:`Regroupement ${A} → ${B}`}); k+=q; }
+    for(const [kb,b] of Object.entries(S.blocks)) if(b.loc===from){ const {id:_b,...r}=b; const k2=blkId(to,b.product); if(!S.blocks[k2]) await backend.put("blocks",k2,{...r,loc:to}); await backend.del("blocks",kb); }
+    if(del && !used(byLoc(),from)){ await backend.del("locations",from); if(ui.hl===from) ui.hl=to; }
+    toast(`${k} palette(s) déplacée(s) de ${A} vers ${B}${del?` · ${A} supprimé`:""}.`); render(); }, !canWrite]],{width:"min(720px, 96vw)"}); }
 /* Fenêtre ouverte depuis la fiche d'une ligne : elle reçoit un bouton « ◀ Précédent » qui rouvre la fiche */
 function fromLine(id,open){ setTimeout(()=>{ modalBack=()=>{ if(S.stock[id]) lineDetail(id); }; try{ open(); } finally { modalBack=null; } },10); }
 function lineDetail(id){ const x=S.stock[id]; if(!x||!qty(x)) return; const pr=S.products[safeId(x.product)]||{};
@@ -1843,7 +1904,7 @@ function lineDetail(id){ const x=S.stock[id]; if(!x||!qty(x)) return; const pr=S
    "sep",
    ["Transférer","",()=>{ fromLine(id,()=>transfer(id)); }, !canWrite||isBlocked(x)],[status(x)==="bad"?"Mettre au rebut":"Sortie palette(s)","danger b-red",()=>{ fromLine(id,()=>quickOut(id)); }, !canWrite||isBlocked(x)],
    "sep",
-   ...(isFull(x)?[]:[["✔ Ligne complète","b-grey",async()=>{ await setFull(id,true); toast(`${L(x.loc)} : ligne marquée complète.`); }, !canWrite]]),["ℹ Info","b-grey",()=>{ fromLine(id,()=>infoModal([id])); }, !canWrite],
+   ...(isFull(x)||fullDenied(x)?[]:[["✔ Ligne complète","b-grey",async()=>{ await setFull(id,true); toast(`${L(x.loc)} : ligne marquée complète.`); }, !canWrite]]),["ℹ Info","b-grey",()=>{ fromLine(id,()=>infoModal([id])); }, !canWrite],
    isBlocked(x)?["🔓 Débloquer","b-grey",()=>{ fromLine(id,()=>unblockLine(id)); }, !canWrite]:["🔒 Bloquer","b-grey",()=>{ fromLine(id,()=>blockLine(id)); }, !canWrite],
    ["Fermer","pri close b-green"]],{side:true}); }
 /* Indiquer ou corriger la DLC d'une ligne. La ligne change d'identifiant (emplacement + produit + DLC) :
@@ -2098,7 +2159,7 @@ function addToLine(id){ const x=S.stock[id]; if(!x) return;
 function addNewRow(id){ const x=S.stock[id]; if(!x) return; const l=S.locations[x.loc]; if(!l) return;
   const row=lastRow(x.loc,x.product,x.dlc)+1, u=used(byLoc(),x.loc), c=cap(l), free=c-u;
   ui.nr={id,u,c};
-  modal(`Nouvelle ligne de ${esc(x.product)} dans ${esc(L(x.loc))}`,`<p class="muted" style="margin-top:0">Commence la <b>ligne ${row}</b> de <b class="mono">${esc(x.product)}</b> · DLC ${DL(x.product,x.dlc)} dans <span class="mono">${esc(L(x.loc))}</span>. ${isFull(x)?`La ligne actuelle (${qty(x)} pal.) est <b>complète</b> : une nouvelle ligne est créée dans le même emplacement. Les`:`La ligne actuelle (${qty(x)} pal.) sera marquée <b>complet</b> ; les`} prochaines entrées de ce produit et de cette DLC dans cet emplacement iront sur la nouvelle ligne.</p>
+  modal(`Nouvelle ligne de ${esc(x.product)} dans ${esc(L(x.loc))}`,`<p class="muted" style="margin-top:0">Commence la <b>ligne ${row}</b> de <b class="mono">${esc(x.product)}</b> · DLC ${DL(x.product,x.dlc)} dans <span class="mono">${esc(L(x.loc))}</span>. ${isFull(x)?`La ligne actuelle (${qty(x)} pal.) est <b>complète</b> : une nouvelle ligne est créée dans le même emplacement. Les`:lineMax(x)&&qty(x)<lineMax(x)?`La ligne actuelle (${qty(x)} / ${lineMax(x)} pal.) n'a pas atteint sa capacité max : elle <b>n'est pas marquée complet</b>. Les`:`La ligne actuelle (${qty(x)} pal., sans capacité max indiquée) sera marquée <b>complet</b> ; les`} prochaines entrées de ce produit et de cette DLC dans cet emplacement iront sur la nouvelle ligne.</p>
     <div class="row"><div class="f" style="width:160px"><label>Nombre de palettes *</label><input id="nr_n" type="number" min="1" value="" placeholder="0" oninput="nrInfo()"></div>
     <div class="f" style="width:190px"><label>Capacité max de la ligne</label><input id="nr_max" type="number" min="1" value="${lineMax(x)||""}" placeholder="vide = pas de limite"></div>
     <div class="f" style="flex:1"><label>Référence (bon de livraison…)</label><input id="nr_ref"></div></div>
@@ -2114,10 +2175,12 @@ function addNewRow(id){ const x=S.stock[id]; if(!x) return; const l=S.locations[
     if(k>fr){ if(!$("#nr_grow").checked){ toast(`${L(cur.loc)} : seulement ${Math.max(0,fr)} place(s) libre(s).`,true); return false; }
       await backend.put("locations",cur.loc,{...l2,cap:u2+k}); }
     const r=lastRow(cur.loc,cur.product,cur.dlc)+1, ref=$("#nr_ref").value.trim();
-    await setFull(id,true); await addRaw(cur.loc,cur.product,cur.dlc,k,r);
+    /* L'ancienne ligne n'est marquée « complet » que si elle a atteint sa capacité max, ou si elle n'en a pas */
+    const om=lineMax(cur), markOld=!om || qty(cur)>=om;
+    if(markOld) await setFull(id,true); await addRaw(cur.loc,cur.product,cur.dlc,k,r);
     const nid=lineId(cur.loc,cur.product,cur.dlc,r); if(mx){ await setLineField(nid,{max:mx}); if(k>=mx) await setFull(nid,true); }
     await logMove({type:"ENTREE",product:cur.product,dlc:dlcM(cur.dlc),qty:k,from:"",to:cur.loc,ref:`Ligne ${r}`+(ref?" · "+ref:"")});
-    toast(`Nouvelle ligne créée : ${k} palette(s) ${cur.product} dans ${L(cur.loc)} (l'ancienne est marquée complète).`); }, !canWrite]]);
+    toast(`Nouvelle ligne créée : ${k} palette(s) ${cur.product} dans ${L(cur.loc)}${markOld?" (l'ancienne est marquée complète)":""}.`); }, !canWrite]]);
   const fo=()=>{ const el=$("#nr_n"); if(el){ el.value=""; el.focus(); } }; fo(); setTimeout(fo,50); }
 /* Capacité max d'une ligne existante */
 function maxModal(id){ const x=S.stock[id]; if(!x) return;
