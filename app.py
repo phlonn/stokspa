@@ -156,8 +156,19 @@ if isinstance(msg, dict) and msg.get("id") and msg["id"] != ss.dernier:
                     ua = str(st.context.headers.get("User-Agent") or "")
                 except Exception:
                     ua = ""
-                connexions.noter({"nom": str(msg.get("name") or "").strip(), "ip": adresse_ip(), "nav": connexions.navigateur(ua),
-                                  "site": "en ligne" if drive.en_ligne() else "PC local"})
+                ip = adresse_ip()
+                entree = {"nom": str(msg.get("name") or "").strip(), "ip": ip, "nav": connexions.navigateur(ua),
+                          "site": "en ligne" if drive.en_ligne() else "PC local"}
+                ip_poste = ""
+                if not drive.en_ligne():
+                    if ip.startswith("ce PC") or ip in ("127.0.0.1", "::1"):
+                        # Ouvert sur le PC qui fait tourner FabLog : sa session Windows est celle du serveur
+                        import socket
+                        entree["win"] = connexions.session_windows()
+                        entree["poste"] = socket.gethostname().upper()
+                    else:
+                        ip_poste = ip  # autre PC du réseau : son nom est cherché d'après son adresse IP
+                connexions.noter(entree, ip_poste)
         elif genre == "journal":
             # Lecture du journal : réservée à « Gestion des données » (mot de passe déjà vérifié dans cette session)
             if (ss.get("admin") or {}).get("ok"):

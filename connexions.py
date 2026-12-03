@@ -4,7 +4,11 @@ Google Drive (fichier « journal_connexions.json »), et seuls les 2000 derniers
 
 from __future__ import annotations
 
+import getpass
+import ipaddress
+import os
 import re
+import socket
 import threading
 import time
 
@@ -30,11 +34,40 @@ def lire() -> list[dict]:
     return list(d.get("entries") or [])
 
 
-def noter(entree: dict) -> None:
-    """Ajoute un passage au journal (en arrière-plan : n'attend pas Google Drive)."""
+def session_windows() -> str:
+    """Session Windows sous laquelle tourne le serveur (DOMAINE\\utilisateur)."""
+    try:
+        u = getpass.getuser()
+    except Exception:
+        u = os.environ.get("USERNAME", "")
+    d = os.environ.get("USERDOMAIN", "")
+    return f"{d}\\{u}" if d and u and d.upper() != socket.gethostname().upper() else u
+
+
+def nom_poste(ip: str) -> str:
+    """Nom du PC d'après son adresse IP sur le réseau interne (recherche DNS inverse), ou ""."""
+    try:
+        a = ipaddress.ip_address(ip)
+    except ValueError:
+        return ""
+    if not a.is_private:
+        return ""
+    try:
+        return socket.gethostbyaddr(ip)[0].split(".")[0].upper()
+    except OSError:
+        return ""
+
+
+def noter(entree: dict, ip_poste: str = "") -> None:
+    """Ajoute un passage au journal (en arrière-plan : n'attend pas Google Drive).
+    ip_poste : adresse du poste distant dont on cherche le nom sur le réseau."""
     e = {"ts": int(time.time() * 1000), **{k: str(v)[:120] for k, v in entree.items() if v not in (None, "")}}
 
     def _ecrire():
+        if ip_poste and "poste" not in e:
+            p = nom_poste(ip_poste)
+            if p:
+                e["poste"] = p
         with _VERROU:
             try:
                 L = lire()
